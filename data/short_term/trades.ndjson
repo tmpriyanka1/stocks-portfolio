@@ -50,3 +50,4 @@
 {"ticker":"QQQ 640 CALL","shares":4,"price":23.32,"action":"SELL","assetType":"options","date":"2026-11-25T21:11:07.801Z","comment":"Closed all QQQ calls at closing to locked in profits and reduce risk of premium decay during Thanksgiving long weekend.","stopLoss":0,"Expiry Date":""}
 {"ticker":"QQQ $640 PUT","shares":14,"price":4,"action":"BUY","assetType":"options","date":"2026-12-01T08:05:47","comment":"","stopLoss":0,"Expiry Date":"2026-12-11"}
 {"ticker":"NVDA $175 CALL","shares":12,"price":25.3,"action":"SELL","assetType":"options","date":"2026-12-01T18:59:53.011Z","comment":"Expecting a market pullback and ahead of Jensen Huang's testimony, we closed our NVDA calls.","stopLoss":0,"Expiry Date":""}
+{"ticker":"QQQ $640 PUT","shares":7,"price":3.6,"action":"SELL","assetType":"options","date":"2026-12-02T19:15:53.273Z","comment":"Trimmed QQQ puts to reduce the risk.","stopLoss":0,"Expiry Date":""}

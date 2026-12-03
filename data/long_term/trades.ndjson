@@ -311,3 +311,4 @@
 {"ticker":"SPY $755 CALL","shares":21,"price":43.02,"action":"BUY","assetType":"options","date":"2026-12-03T10:19:31","comment":"","stopLoss":0,"Expiry Date":"2027-06-30"}
 {"ticker":"SPY $755 CALL","shares":21,"price":47.81,"action":"SELL","assetType":"options","date":"2026-12-03T18:23:44.372Z","comment":"Close SPY calls at profit to locked in our profits.","stopLoss":0,"Expiry Date":""}
 {"ticker":"SPY $762 PUT","shares":28,"price":9.11,"action":"BUY","assetType":"options","date":"2026-12-03T18:29:17.165Z","comment":"Closed all spy calls when spy hits our target.","stopLoss":0,"Expiry Date":"2026-11-30"}
+{"ticker":"SPY $762 PUT","shares":28,"price":10.81,"action":"SELL","assetType":"options","date":"2026-11-12T20:00:00.000Z","comment":"Quick sell from portfolio drawer","stopLoss":0,"Expiry Date":""}

@@ -305,12 +305,5 @@
 {"ticker":"SOXL","shares":210,"price":32.35,"action":"SELL","assetType":"stocks","date":"2026-11-24T20:35:56.012Z","comment":"Closed SOXL to reduce risk and  we are holding spy and QQQ calls.","stopLoss":0}
 {"ticker":"SPY $755 CALL","shares":33,"price":36,"action":"SELL","assetType":"options","date":"2026-12-01T18:38:07.498Z","comment":"Since the market is in a downtrend, we are closing our SPY calls at a loss to protect our capital from further time decay.","stopLoss":0,"Expiry Date":""}
 {"ticker":"VIX $19 CALL","shares":49,"price":1.45,"action":"BUY","assetType":"options","date":"2026-12-02T11:13:45","comment":"","stopLoss":0,"Expiry Date":"2026-12-16"}
-{"ticker":"VIX $19 CALL","shares":49,"price":2.31,"action":"SELL","assetType":"options","date":"2026-12-03T13:09:48.330Z","comment":"Closed Vix calls before market opens to locked in profits.","stopLoss":0,"Expiry Date":""}
-{"ticker":"VIX $22 CALL","shares":49,"price":1.29,"action":"BUY","assetType":"options","date":"2026-12-03T05:10:15","comment":"","stopLoss":0,"Expiry Date":"2026-12-16"}
-{"ticker":"SPY $740 PUT","shares":14,"price":14.05,"action":"BUY","assetType":"options","date":"2026-12-03T09:59:33","comment":"","stopLoss":0,"Expiry Date":"2027-01-08"}
-{"ticker":"SPY $755 CALL","shares":21,"price":43.02,"action":"BUY","assetType":"options","date":"2026-12-03T10:19:31","comment":"","stopLoss":0,"Expiry Date":"2027-06-30"}
 {"ticker":"SPY $762 PUT","shares":28,"price":9.11,"action":"BUY","assetType":"options","date":"2026-11-11T20:00:00.000Z","comment":"Closed all spy calls when spy hits our target.","stopLoss":0,"Expiry Date":"2026-11-30"}
 {"ticker":"SPY $762 PUT","shares":28,"price":10.81,"action":"SELL","assetType":"options","date":"2026-11-12T20:00:00.000Z","comment":"Quick sell from portfolio drawer","stopLoss":0,"Expiry Date":""}
-{"ticker":"SPY $755 CALL","shares":4,"price":47.57,"action":"SELL","assetType":"options","date":"2026-12-03T18:34:56.751Z","comment":"Quick sell from portfolio drawer","stopLoss":0,"Expiry Date":""}
-{"ticker":"SPY $740 PUT","shares":14,"price":14.65,"action":"SELL","assetType":"options","date":"2026-12-03T19:59:27.694Z","comment":"closed spy Calls to locked in profits because its a choppy day and spy is swinging between  737 to 740 so we closed calls at best price.","stopLoss":0,"Expiry Date":""}
-{"ticker":"VIX $22 CALL","shares":49,"price":0.75,"action":"SELL","assetType":"options","date":"2026-12-03T20:02:10.055Z","comment":"Closed VIX calls to reduce risk due to ahead of jobs report tomorrow morning.","stopLoss":0,"Expiry Date":""}

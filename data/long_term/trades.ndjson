@@ -308,3 +308,4 @@
 {"ticker":"SOXL","shares":210,"price":32.35,"action":"SELL","assetType":"stocks","date":"2026-11-24T20:35:56.012Z","comment":"Closed SOXL to reduce risk and  we are holding spy and QQQ calls.","stopLoss":0}
 {"ticker":"SPY $755 CALL","shares":33,"price":36,"action":"SELL","assetType":"options","date":"2026-12-01T18:38:07.498Z","comment":"Since the market is in a downtrend, we are closing our SPY calls at a loss to protect our capital from further time decay.","stopLoss":0,"Expiry Date":""}
 {"ticker":"VIX $19 CALL","shares":49,"price":1.45,"action":"BUY","assetType":"options","date":"2026-12-02T11:13:45","comment":"","stopLoss":0,"Expiry Date":"2026-12-16"}
+{"ticker":"VIX $19 CALL","shares":49,"price":2.31,"action":"SELL","assetType":"options","date":"2026-12-03T13:09:48.330Z","comment":"Closed Vix calls before market opens to locked in profits.","stopLoss":0,"Expiry Date":""}

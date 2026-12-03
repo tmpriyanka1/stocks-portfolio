@@ -310,3 +310,4 @@
 {"ticker":"VIX $19 CALL","shares":49,"price":1.45,"action":"BUY","assetType":"options","date":"2026-12-02T11:13:45","comment":"","stopLoss":0,"Expiry Date":"2026-12-16"}
 {"ticker":"VIX $19 CALL","shares":49,"price":2.31,"action":"SELL","assetType":"options","date":"2026-12-03T13:09:48.330Z","comment":"Closed Vix calls before market opens to locked in profits.","stopLoss":0,"Expiry Date":""}
 {"ticker":"VIX $22 CALL","shares":49,"price":1.29,"action":"BUY","assetType":"options","date":"2026-12-03T05:10:15","comment":"","stopLoss":0,"Expiry Date":"2026-12-16"}
+{"ticker":"SPY $740 PUT","shares":14,"price":14.05,"action":"BUY","assetType":"options","date":"2026-12-03T09:59:33","comment":"","stopLoss":0,"Expiry Date":"2027-01-08"}

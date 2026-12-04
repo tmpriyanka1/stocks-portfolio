@@ -1013,13 +1013,18 @@ function initSecuritySettings() {
       return;
     }
 
+    const activeSessionUser = (typeof window.getSessionUser === 'function' && window.getSessionUser())
+      || localStorage.getItem('logged_in_username')
+      || localStorage.getItem('portfolio_username')
+      || '';
+
     try {
       const response = await fetch(CLOUD_ENDPOINT.endpointUrl + 'password', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json'
         },
-        body: JSON.stringify({ currentPassword, newPassword })
+        body: JSON.stringify({ username: activeSessionUser, currentPassword, newPassword })
       });
 
       if (response.ok) {

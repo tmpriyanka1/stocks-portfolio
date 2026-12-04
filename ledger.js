@@ -190,7 +190,40 @@ function getFilteredTransactions(startDate, endDate) {
 }
 
 /**
- * Groups raw transactions by ticker and computes weighted metrics
+ * Splits a ticker's chronologically sorted transactions into independent trade cycles.
+ * Whenever running net shares returns to 0 (position fully closed), the current trade
+ * cycle ends so any future re-entry on the same ticker starts fresh as a new trade.
+ */
+function splitIntoTradeCycles(sortedTxs) {
+  const cycles = [];
+  let currentCycle = [];
+  let runningShares = 0;
+
+  sortedTxs.forEach(tx => {
+    const sharesNum = parseFloat(tx.shares) || 0;
+    const action = String(tx.action || 'BUY').toUpperCase();
+    currentCycle.push(tx);
+    if (action === 'BUY') {
+      runningShares += sharesNum;
+    } else if (action === 'SELL') {
+      runningShares -= sharesNum;
+    }
+    if (Math.abs(runningShares) < 1e-9) {
+      runningShares = 0;
+      cycles.push(currentCycle);
+      currentCycle = [];
+    }
+  });
+
+  if (currentCycle.length > 0) {
+    cycles.push(currentCycle);
+  }
+
+  return cycles;
+}
+
+/**
+ * Groups raw transactions by ticker & trade cycle and computes weighted metrics
  */
 function groupTransactionsByTicker(transactions, startDate, endDate) {
   let start = (startDate instanceof Date) ? startDate : null;
@@ -242,184 +275,191 @@ function groupTransactionsByTicker(transactions, startDate, endDate) {
     const g = groups[ticker];
     g.transactions.sort((a, b) => new Date(a.date) - new Date(b.date));
 
-    let runningShares = 0;
-    let realizedPLInRange = 0;
-    let realizedPLAllTime = 0;
-    let buyQtyInRange = 0;
-    let buyValInRange = 0;
-    let sellQtyInRange = 0;
-    let sellValInRange = 0;
-    let hasSellInRange = false;
-    const inRangeTransactions = [];
+    const cycles = splitIntoTradeCycles(g.transactions);
 
-    // Rolling balance as of end date
-    let netSharesAsOfEndDate = 0;
-    let avgBuyAsOfEndDate = 0;
-    let avgShortAsOfEndDate = 0;
-    let lots = []; // FIFO queue
+    cycles.forEach((cycleTxs, cycleIndex) => {
+      let runningShares = 0;
+      let realizedPLInRange = 0;
+      let realizedPLAllTime = 0;
+      let buyQtyInRange = 0;
+      let buyValInRange = 0;
+      let sellQtyInRange = 0;
+      let sellValInRange = 0;
+      let hasSellInRange = false;
+      const inRangeTransactions = [];
 
-    g.transactions.forEach(tx => {
-      const sharesNum = parseFloat(tx.shares) || 0;
-      const priceNum = parseFloat(tx.price) || 0;
-      const action = tx.action || 'BUY';
-      const txDate = new Date(tx.date);
-      const isBeforeOrOnEnd = txDate <= end;
-      const inRange = txDate >= start && txDate <= end;
+      // Rolling balance as of end date
+      let netSharesAsOfEndDate = 0;
+      let avgBuyAsOfEndDate = 0;
+      let avgShortAsOfEndDate = 0;
+      let lots = []; // FIFO queue
 
-      if (action === 'BUY') {
-        let realizedPnL = 0;
-        if (runningShares < 0) {
-          // Covering a short
-          let sharesToCover = sharesNum;
-          while (sharesToCover > 0 && lots.length > 0) {
-            let lot = lots[0];
-            let coveredNow = Math.min(sharesToCover, lot.shares);
-            realizedPnL += coveredNow * (lot.price - priceNum); // Inverted logic for shorts
-            
-            if (lot.shares <= sharesToCover) {
-              sharesToCover -= lot.shares;
-              lots.shift();
-            } else {
-              lot.shares -= sharesToCover;
-              sharesToCover = 0;
+      cycleTxs.forEach(tx => {
+        const sharesNum = parseFloat(tx.shares) || 0;
+        const priceNum = parseFloat(tx.price) || 0;
+        const action = tx.action || 'BUY';
+        const txDate = new Date(tx.date);
+        const isBeforeOrOnEnd = txDate <= end;
+        const inRange = txDate >= start && txDate <= end;
+
+        if (action === 'BUY') {
+          let realizedPnL = 0;
+          if (runningShares < 0) {
+            // Covering a short
+            let sharesToCover = sharesNum;
+            while (sharesToCover > 0 && lots.length > 0) {
+              let lot = lots[0];
+              let coveredNow = Math.min(sharesToCover, lot.shares);
+              realizedPnL += coveredNow * (lot.price - priceNum); // Inverted logic for shorts
+              
+              if (lot.shares <= sharesToCover) {
+                sharesToCover -= lot.shares;
+                lots.shift();
+              } else {
+                lot.shares -= sharesToCover;
+                sharesToCover = 0;
+              }
             }
-          }
-          
-          if (sharesToCover > 0) {
-            // Flipped to long
-            lots.push({ shares: sharesToCover, price: priceNum });
-          }
-        } else {
-          // Adding to long
-          lots.push({ shares: sharesNum, price: priceNum });
-        }
-        runningShares += sharesNum;
-
-        if (realizedPnL !== 0) {
-          realizedPLAllTime += realizedPnL;
-        }
-
-        if (inRange) {
-          buyQtyInRange += sharesNum;
-          buyValInRange += sharesNum * priceNum;
-          if (realizedPnL !== 0) {
-            realizedPLInRange += realizedPnL;
-          }
-          inRangeTransactions.push(tx);
-        }
-      } else if (action === 'SELL') {
-        let realizedPnL = 0;
-        if (runningShares > 0) {
-          // Closing a long
-          let sharesToClose = sharesNum;
-          while (sharesToClose > 0 && lots.length > 0) {
-            let lot = lots[0];
-            let closedNow = Math.min(sharesToClose, lot.shares);
-            realizedPnL += closedNow * (priceNum - lot.price); // Standard logic for longs
             
-            if (lot.shares <= sharesToClose) {
-              sharesToClose -= lot.shares;
-              lots.shift();
-            } else {
-              lot.shares -= sharesToClose;
-              sharesToClose = 0;
+            if (sharesToCover > 0) {
+              // Flipped to long
+              lots.push({ shares: sharesToCover, price: priceNum });
             }
+          } else {
+            // Adding to long
+            lots.push({ shares: sharesNum, price: priceNum });
           }
-          
-          if (sharesToClose > 0) {
-            // Flipped to short
-            lots.push({ shares: sharesToClose, price: priceNum });
-          }
-        } else {
-          // Adding to short
-          lots.push({ shares: sharesNum, price: priceNum });
-        }
-        runningShares -= sharesNum;
+          runningShares += sharesNum;
 
-        if (realizedPnL !== 0) {
-          realizedPLAllTime += realizedPnL;
-        }
-
-        if (inRange) {
-          sellQtyInRange += sharesNum;
-          sellValInRange += sharesNum * priceNum;
           if (realizedPnL !== 0) {
-            realizedPLInRange += realizedPnL;
+            realizedPLAllTime += realizedPnL;
+          }
+
+          if (inRange) {
+            buyQtyInRange += sharesNum;
+            buyValInRange += sharesNum * priceNum;
+            if (realizedPnL !== 0) {
+              realizedPLInRange += realizedPnL;
+            }
+            inRangeTransactions.push(tx);
+          }
+        } else if (action === 'SELL') {
+          let realizedPnL = 0;
+          if (runningShares > 0) {
+            // Closing a long
+            let sharesToClose = sharesNum;
+            while (sharesToClose > 0 && lots.length > 0) {
+              let lot = lots[0];
+              let closedNow = Math.min(sharesToClose, lot.shares);
+              realizedPnL += closedNow * (priceNum - lot.price); // Standard logic for longs
+              
+              if (lot.shares <= sharesToClose) {
+                sharesToClose -= lot.shares;
+                lots.shift();
+              } else {
+                lot.shares -= sharesToClose;
+                sharesToClose = 0;
+              }
+            }
+            
+            if (sharesToClose > 0) {
+              // Flipped to short
+              lots.push({ shares: sharesToClose, price: priceNum });
+            }
+          } else {
+            // Adding to short
+            lots.push({ shares: sharesNum, price: priceNum });
+          }
+          runningShares -= sharesNum;
+
+          if (realizedPnL !== 0) {
+            realizedPLAllTime += realizedPnL;
+          }
+
+          if (inRange) {
+            sellQtyInRange += sharesNum;
+            sellValInRange += sharesNum * priceNum;
             hasSellInRange = true;
+            if (realizedPnL !== 0) {
+              realizedPLInRange += realizedPnL;
+            }
+            inRangeTransactions.push(tx);
           }
-          inRangeTransactions.push(tx);
         }
-      }
 
-      if (isBeforeOrOnEnd) {
-        netSharesAsOfEndDate = runningShares;
-        let totalCost = 0;
-        let totalShares = 0;
-        lots.forEach(lot => {
-          totalCost += lot.shares * lot.price;
-          totalShares += lot.shares;
-        });
-        const currentAvg = totalShares > 0 ? totalCost / totalShares : 0;
-        
-        if (runningShares > 0) {
-          avgBuyAsOfEndDate = currentAvg;
-          avgShortAsOfEndDate = 0;
-        } else if (runningShares < 0) {
-          avgShortAsOfEndDate = currentAvg;
-          avgBuyAsOfEndDate = 0;
-        } else {
-          avgBuyAsOfEndDate = 0;
-          avgShortAsOfEndDate = 0;
+        if (isBeforeOrOnEnd) {
+          netSharesAsOfEndDate = runningShares;
+          let totalCost = 0;
+          let totalShares = 0;
+          lots.forEach(lot => {
+            totalCost += lot.shares * lot.price;
+            totalShares += lot.shares;
+          });
+          const currentAvg = totalShares > 0 ? totalCost / totalShares : 0;
+          
+          if (runningShares > 0) {
+            avgBuyAsOfEndDate = currentAvg;
+            avgShortAsOfEndDate = 0;
+          } else if (runningShares < 0) {
+            avgShortAsOfEndDate = currentAvg;
+            avgBuyAsOfEndDate = 0;
+          } else {
+            avgBuyAsOfEndDate = 0;
+            avgShortAsOfEndDate = 0;
+          }
         }
-      }
-    });
-
-    // Compute net shares today (current balance)
-    let runningSharesAllTime = 0;
-    let allTimeSellQty = 0;
-    let allTimeSellVal = 0;
-    let allTimeBuyQty = 0;
-    let allTimeBuyVal = 0;
-    g.transactions.forEach(tx => {
-      const sharesNum = parseFloat(tx.shares) || 0;
-      const priceNum = parseFloat(tx.price) || 0;
-      const action = tx.action || 'BUY';
-      if (action === 'BUY') {
-        runningSharesAllTime += sharesNum;
-        allTimeBuyQty += sharesNum;
-        allTimeBuyVal += sharesNum * priceNum;
-      } else if (action === 'SELL') {
-        runningSharesAllTime -= sharesNum;
-        allTimeSellQty += sharesNum;
-        allTimeSellVal += sharesNum * priceNum;
-      }
-    });
-    const currentSharesToday = runningSharesAllTime;
-    const allTimeSellAvg = allTimeSellQty > 0 ? (allTimeSellVal / allTimeSellQty) : 0;
-    const allTimeBuyAvg = allTimeBuyQty > 0 ? (allTimeBuyVal / allTimeBuyQty) : 0;
-
-    if (netSharesAsOfEndDate !== 0 || hasSellInRange) {
-      const avgBuy = buyQtyInRange > 0 ? (buyValInRange / buyQtyInRange) : (avgBuyAsOfEndDate || allTimeBuyAvg);
-      const avgSell = sellQtyInRange > 0 ? (sellValInRange / sellQtyInRange) : allTimeSellAvg;
-
-      results.push({
-        ticker: g.ticker,
-        assetType: g.assetType,
-        buyQty: buyQtyInRange,
-        buyAvg: avgBuy,
-        sellQty: sellQtyInRange,
-        sellAvg: avgSell,
-        netShares: netSharesAsOfEndDate,
-        realizedPL: realizedPLInRange,
-        realizedPLAllTime: realizedPLAllTime,
-        transactions: g.transactions,
-        inRangeTransactions: inRangeTransactions,
-        hasSellInRange: hasSellInRange,
-        currentSharesToday: currentSharesToday,
-        avgBuyAsOfEndDate: avgBuyAsOfEndDate,
-        avgShortAsOfEndDate: avgShortAsOfEndDate
       });
-    }
+
+      // Compute net shares today (for this trade cycle)
+      let runningSharesAllTime = 0;
+      let allTimeSellQty = 0;
+      let allTimeSellVal = 0;
+      let allTimeBuyQty = 0;
+      let allTimeBuyVal = 0;
+      cycleTxs.forEach(tx => {
+        const sharesNum = parseFloat(tx.shares) || 0;
+        const priceNum = parseFloat(tx.price) || 0;
+        const action = tx.action || 'BUY';
+        if (action === 'BUY') {
+          runningSharesAllTime += sharesNum;
+          allTimeBuyQty += sharesNum;
+          allTimeBuyVal += sharesNum * priceNum;
+        } else if (action === 'SELL') {
+          runningSharesAllTime -= sharesNum;
+          allTimeSellQty += sharesNum;
+          allTimeSellVal += sharesNum * priceNum;
+        }
+      });
+      const currentSharesToday = runningSharesAllTime;
+      const allTimeSellAvg = allTimeSellQty > 0 ? (allTimeSellVal / allTimeSellQty) : 0;
+      const allTimeBuyAvg = allTimeBuyQty > 0 ? (allTimeBuyVal / allTimeBuyQty) : 0;
+
+      if (netSharesAsOfEndDate !== 0 || hasSellInRange) {
+        const avgBuy = netSharesAsOfEndDate === 0
+          ? (allTimeBuyAvg || (buyQtyInRange > 0 ? (buyValInRange / buyQtyInRange) : 0))
+          : (avgBuyAsOfEndDate || (buyQtyInRange > 0 ? (buyValInRange / buyQtyInRange) : allTimeBuyAvg));
+        const avgSell = sellQtyInRange > 0 ? (sellValInRange / sellQtyInRange) : allTimeSellAvg;
+
+        results.push({
+          ticker: g.ticker,
+          cycleIndex: cycleIndex,
+          assetType: g.assetType,
+          buyQty: buyQtyInRange,
+          buyAvg: avgBuy,
+          sellQty: sellQtyInRange,
+          sellAvg: avgSell,
+          netShares: netSharesAsOfEndDate,
+          realizedPL: realizedPLInRange,
+          realizedPLAllTime: realizedPLAllTime,
+          transactions: cycleTxs,
+          inRangeTransactions: inRangeTransactions,
+          hasSellInRange: hasSellInRange,
+          currentSharesToday: currentSharesToday,
+          avgBuyAsOfEndDate: avgBuyAsOfEndDate,
+          avgShortAsOfEndDate: avgShortAsOfEndDate
+        });
+      }
+    });
   }
 
   return results;
@@ -462,7 +502,171 @@ function getAssetName(ticker) {
   return resolveAssetName(ticker);
 }
 
-function getOptionExpiry(ticker, name) {
+function normalizeCycleExpiry(txs) {
+  if (!Array.isArray(txs)) return '';
+  const match = txs.find(tx => tx && (tx.expiryDate || tx['Expiry Date'] || tx.expiry));
+  if (!match) return '';
+  return String(match.expiryDate || match['Expiry Date'] || match.expiry).trim().toUpperCase();
+}
+
+function formatTradeCycleDateRange(txs) {
+  if (!Array.isArray(txs) || txs.length === 0) return '';
+  const times = txs
+    .map(tx => tx && tx.date ? new Date(tx.date).getTime() : NaN)
+    .filter(t => !isNaN(t));
+  if (times.length === 0) return '';
+
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const first = new Date(Math.min(...times));
+  const last = new Date(Math.max(...times));
+  const sameYear = first.getFullYear() === last.getFullYear();
+  const sameDay = sameYear && first.getMonth() === last.getMonth() && first.getDate() === last.getDate();
+
+  const fmt = (d, includeYear) =>
+    `${months[d.getMonth()]} ${d.getDate()}${includeYear ? `, ${d.getFullYear()}` : ''}`;
+
+  if (sameDay) return fmt(first, false);
+  return `${fmt(first, !sameYear)} – ${fmt(last, !sameYear)}`;
+}
+
+/**
+ * Combines closed trade cycles within the selected reporting period ONLY when
+ * they share the exact same ticker AND expiry date. Different expiries remain
+ * separate cards, and active/sold-later cards are never merged with closed ones.
+ */
+function mergeCompletedCardsByContract(completedCards) {
+  const byContract = new Map();
+
+  completedCards.forEach(card => {
+    const expiryKey = normalizeCycleExpiry(card.transactions);
+    const key = `${String(card.ticker || '').trim().toUpperCase()}|||${expiryKey}`;
+    if (!byContract.has(key)) {
+      byContract.set(key, []);
+    }
+    byContract.get(key).push(card);
+  });
+
+  const merged = [];
+  byContract.forEach(group => {
+    if (group.length === 1) {
+      merged.push(group[0]);
+      return;
+    }
+
+    const base = group[0];
+    const allTxs = group
+      .flatMap(c => c.transactions || [])
+      .sort((a, b) => new Date(a.date) - new Date(b.date));
+    const allInRangeTxs = group
+      .flatMap(c => c.inRangeTransactions || [])
+      .sort((a, b) => new Date(a.date) - new Date(b.date));
+
+    let totalBuyQty = 0;
+    let totalBuyVal = 0;
+    let totalSellQtyInRange = 0;
+    let totalSellValInRange = 0;
+    let totalSellQtyAll = 0;
+    let totalSellValAll = 0;
+
+    allTxs.forEach(tx => {
+      const qty = parseFloat(tx.shares) || 0;
+      const price = parseFloat(tx.price) || 0;
+      const action = String(tx.action || 'BUY').toUpperCase();
+      if (action === 'BUY') {
+        totalBuyQty += qty;
+        totalBuyVal += qty * price;
+      } else if (action === 'SELL') {
+        totalSellQtyAll += qty;
+        totalSellValAll += qty * price;
+      }
+    });
+
+    allInRangeTxs.forEach(tx => {
+      const qty = parseFloat(tx.shares) || 0;
+      const price = parseFloat(tx.price) || 0;
+      if (String(tx.action || '').toUpperCase() === 'SELL') {
+        totalSellQtyInRange += qty;
+        totalSellValInRange += qty * price;
+      }
+    });
+
+    const combinedBuyQty = group.reduce((s, c) => s + (c.buyQty || 0), 0);
+    const combinedSellQty = group.reduce((s, c) => s + (c.sellQty || 0), 0);
+    const combinedRealizedPL = group.reduce((s, c) => s + (c.realizedPL || 0), 0);
+    const combinedRealizedAllTime = group.reduce((s, c) => s + (c.realizedPLAllTime || 0), 0);
+
+    const mergedCycles = group.map((c, idx) => {
+      const cTxs = (c.transactions || []).slice().sort((a, b) => new Date(a.date) - new Date(b.date));
+      let cBuyQty = 0;
+      let cBuyVal = 0;
+      let cSellQty = 0;
+      let cSellVal = 0;
+      cTxs.forEach(tx => {
+        const qty = parseFloat(tx.shares) || 0;
+        const price = parseFloat(tx.price) || 0;
+        const act = String(tx.action || 'BUY').toUpperCase();
+        if (act === 'BUY') {
+          cBuyQty += qty;
+          cBuyVal += qty * price;
+        } else if (act === 'SELL') {
+          cSellQty += qty;
+          cSellVal += qty * price;
+        }
+      });
+      return {
+        tradeNumber: idx + 1,
+        dateRange: formatTradeCycleDateRange(cTxs),
+        boughtQty: cBuyQty,
+        buyAvg: cBuyQty > 0 ? (cBuyVal / cBuyQty) : (c.buyAvg || 0),
+        soldQty: cSellQty,
+        sellAvg: cSellQty > 0 ? (cSellVal / cSellQty) : (c.sellAvg || 0),
+        realizedPL: c.realizedPL || 0,
+        transactions: cTxs
+      };
+    });
+
+    merged.push({
+      ...base,
+      buyQty: combinedBuyQty,
+      buyAvg: totalBuyQty > 0 ? (totalBuyVal / totalBuyQty) : base.buyAvg,
+      sellQty: combinedSellQty,
+      sellAvg: totalSellQtyInRange > 0
+        ? (totalSellValInRange / totalSellQtyInRange)
+        : (totalSellQtyAll > 0 ? (totalSellValAll / totalSellQtyAll) : base.sellAvg),
+      netShares: 0,
+      avgBuyAsOfEndDate: 0,
+      avgShortAsOfEndDate: 0,
+      realizedPL: combinedRealizedPL,
+      realizedPLAllTime: combinedRealizedAllTime,
+      transactions: allTxs,
+      inRangeTransactions: allInRangeTxs,
+      mergedCycles: mergedCycles,
+      hasSellInRange: group.some(c => c.hasSellInRange),
+      currentSharesToday: 0
+    });
+  });
+
+  return merged;
+}
+
+function getOptionExpiry(ticker, name, cycleTransactions) {
+  const formatExpVal = (exp) => {
+    let formattedExp = exp;
+    const ymdMatch = exp.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (ymdMatch) {
+      formattedExp = `${parseInt(ymdMatch[2], 10)}/${parseInt(ymdMatch[3], 10)}/${ymdMatch[1].slice(-2)}`;
+    }
+    return `Exp ${formattedExp}`;
+  };
+
+  // 0. Prefer expiry date from this specific trade cycle's own transactions
+  if (Array.isArray(cycleTransactions) && cycleTransactions.length > 0) {
+    const cycleMatch = cycleTransactions.find(tx => tx && (tx.expiryDate || tx['Expiry Date'] || tx.expiry));
+    if (cycleMatch) {
+      return formatExpVal(cycleMatch.expiryDate || cycleMatch['Expiry Date'] || cycleMatch.expiry);
+    }
+  }
+
   // 1. Try to find from local storage transactions
   try {
     const stored = localStorage.getItem('portfolio_transactions');
@@ -470,13 +674,7 @@ function getOptionExpiry(ticker, name) {
       const txs = JSON.parse(stored);
       const matchTx = txs.find(tx => tx.ticker === ticker && (tx.expiryDate || tx['Expiry Date'] || tx.expiry));
       if (matchTx) {
-        const exp = matchTx.expiryDate || matchTx['Expiry Date'] || matchTx.expiry;
-        let formattedExp = exp;
-        const ymdMatch = exp.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-        if (ymdMatch) {
-          formattedExp = `${parseInt(ymdMatch[2], 10)}/${parseInt(ymdMatch[3], 10)}/${ymdMatch[1].slice(-2)}`;
-        }
-        return `Exp ${formattedExp}`;
+        return formatExpVal(matchTx.expiryDate || matchTx['Expiry Date'] || matchTx.expiry);
       }
     }
   } catch (e) {
@@ -640,57 +838,95 @@ function createMasterCardHTML(cardData, listType) {
   const displayTicker = isOption ? formatOptionTicker(cardData.ticker) : cardData.ticker;
   const rawAssetName = getAssetName(cardData.ticker);
   const cleanName = cleanAssetName(rawAssetName);
-  const optionExpiry = isOption ? getOptionExpiry(cardData.ticker, rawAssetName) : '';
+  const optionExpiry = isOption ? getOptionExpiry(cardData.ticker, rawAssetName, cardData.transactions) : '';
+  const tradeDateRange = formatTradeCycleDateRange(cardData.transactions);
+  const cycleCountLabel = Array.isArray(cardData.mergedCycles) && cardData.mergedCycles.length > 1
+    ? `${cardData.mergedCycles.length} trades`
+    : '';
+  const metaSubline = [optionExpiry, tradeDateRange, cycleCountLabel].filter(Boolean).join(' • ');
 
-  // Generate timeline nodes (sorted in Reverse-Chronological Order)
-  const timelineHTML = cardData.transactions.length === 0
-    ? `<div style="padding: 10px 0; font-size: 11px; color: var(--text-muted); text-align: center; font-style: italic;">No transactions in this period.</div>`
-    : cardData.transactions.slice()
-      .sort((a, b) => new Date(b.date) - new Date(a.date))
-      .map(tx => {
-        if (!tx) return '';
+  const renderTimelineItem = (tx) => {
+    if (!tx) return '';
 
-        const txDate = tx.date ? new Date(tx.date) : new Date();
-        const action = tx.action || 'BUY';
-        const actionClass = action.toLowerCase();
-        const actionLabel = action === 'SELL' ? 'Sold' : 'Bought';
+    const txDate = tx.date ? new Date(tx.date) : new Date();
+    const action = tx.action || 'BUY';
+    const actionClass = action.toLowerCase();
+    const actionLabel = action === 'SELL' ? 'Sold' : 'Bought';
 
-        const sharesVal = parseFloat(tx.shares) || 0;
-        const priceVal = parseFloat(tx.price) || 0;
-        const comment = tx.comment || '';
+    const sharesVal = parseFloat(tx.shares) || 0;
+    const priceVal = parseFloat(tx.price) || 0;
+    const comment = tx.comment || '';
 
-        const dateTimeStr = formatDateTime(txDate);
+    const dateTimeStr = formatDateTime(txDate);
 
-        // Filter out quick buy/sell drawer comments
-        let displayComment = comment;
-        if (isQuickDrawerComment(displayComment)) {
-          displayComment = '';
-        }
+    // Filter out quick buy/sell drawer comments
+    let displayComment = comment;
+    if (isQuickDrawerComment(displayComment)) {
+      displayComment = '';
+    }
 
-        const sessionRole = typeof window.getSessionRole === 'function' ? window.getSessionRole() : '';
-        const localUser = localStorage.getItem('logged_in_username') || '';
-        const isAdmin = sessionRole === 'admin' || localUser.toLowerCase() === 'admin';
-        
-        const safeComment = (comment || '').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-        
-        const adminControls = isAdmin ? `
-          <div class="timeline-controls" style="margin-left: auto; display: flex; gap: 8px;">
-            <button class="glass-btn" style="padding: 4px 8px; font-size: 10px; border-radius: 4px; background: rgba(59,130,246,0.15); border: 1px solid rgba(59,130,246,0.35); color: #60a5fa; cursor: pointer; font-weight: 600;" onclick="editSingleTrade('${cardData.ticker}', '${tx.date}', ${sharesVal}, ${priceVal}, this.getAttribute('data-comment'))" data-comment="${safeComment}" title="Edit Trade">Edit</button>
-            <button class="glass-btn" style="padding: 4px 8px; font-size: 10px; border-radius: 4px; background: rgba(239,68,68,0.12); border: 1px solid rgba(239,68,68,0.35); color: #f87171; cursor: pointer; font-weight: 600;" onclick="deleteSingleTrade('${cardData.ticker}', '${tx.date}')" title="Delete Trade">Delete</button>
+    const sessionRole = typeof window.getSessionRole === 'function' ? window.getSessionRole() : '';
+    const localUser = localStorage.getItem('logged_in_username') || '';
+    const isAdmin = sessionRole === 'admin' || localUser.toLowerCase() === 'admin';
+    
+    const safeComment = (comment || '').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    
+    const adminControls = isAdmin ? `
+      <div class="timeline-controls" style="margin-left: auto; display: flex; gap: 8px;">
+        <button class="glass-btn" style="padding: 4px 8px; font-size: 10px; border-radius: 4px; background: rgba(59,130,246,0.15); border: 1px solid rgba(59,130,246,0.35); color: #60a5fa; cursor: pointer; font-weight: 600;" onclick="editSingleTrade('${cardData.ticker}', '${tx.date}', ${sharesVal}, ${priceVal}, this.getAttribute('data-comment'), '${action}')" data-comment="${safeComment}" title="Edit Trade">Edit</button>
+        <button class="glass-btn" style="padding: 4px 8px; font-size: 10px; border-radius: 4px; background: rgba(239,68,68,0.12); border: 1px solid rgba(239,68,68,0.35); color: #f87171; cursor: pointer; font-weight: 600;" onclick="deleteSingleTrade('${cardData.ticker}', '${tx.date}', '${action}', ${sharesVal}, ${priceVal})" title="Delete Trade">Delete</button>
+      </div>
+    ` : '';
+
+    return `
+          <div class="timeline-item ${actionClass}" style="display: flex; flex-direction: column;">
+            <div class="timeline-dot"></div>
+            <div class="timeline-header" style="display: flex; align-items: center; width: 100%;">
+              <span class="timeline-action-text">${actionLabel} ${sharesVal} @ $${priceVal.toFixed(2)} - ${dateTimeStr}</span>
+              ${adminControls}
+            </div>
+            ${displayComment ? `<div class="timeline-comment">${displayComment}</div>` : ''}
           </div>
-        ` : '';
+        `;
+  };
 
-        return `
-              <div class="timeline-item ${actionClass}" style="display: flex; flex-direction: column;">
-                <div class="timeline-dot"></div>
-                <div class="timeline-header" style="display: flex; align-items: center; width: 100%;">
-                  <span class="timeline-action-text">${actionLabel} ${sharesVal} @ $${priceVal.toFixed(2)} - ${dateTimeStr}</span>
-                  ${adminControls}
-                </div>
-                ${displayComment ? `<div class="timeline-comment">${displayComment}</div>` : ''}
-              </div>
-            `;
-      }).join('');
+  // Generate timeline nodes (grouped per closed cycle when multiple same-contract trades are combined)
+  let timelineHTML = '';
+  if (cardData.transactions.length === 0) {
+    timelineHTML = `<div style="padding: 10px 0; font-size: 11px; color: var(--text-muted); text-align: center; font-style: italic;">No transactions in this period.</div>`;
+  } else if (Array.isArray(cardData.mergedCycles) && cardData.mergedCycles.length > 1) {
+    timelineHTML = cardData.mergedCycles.slice().reverse().map(cycle => {
+      const cyclePL = (cycle.realizedPL || 0) * multiplier;
+      const cyclePLClass = cyclePL > 0 ? 'pnl-up' : cyclePL < 0 ? 'pnl-down' : 'pnl-neutral';
+      const cyclePLSign = cyclePL > 0 ? '+' : cyclePL < 0 ? '-' : '';
+      const cycleQtyUnit = isOption ? 'contracts' : 'shares';
+      const cycleItemsHTML = cycle.transactions.slice()
+        .sort((a, b) => new Date(b.date) - new Date(a.date))
+        .map(renderTimelineItem)
+        .join('');
+
+      return `
+        <div class="closed-cycle-group" style="margin-bottom: 12px; padding: 10px 12px; border-radius: 8px; background: rgba(255, 255, 255, 0.025); border: 1px solid rgba(255, 255, 255, 0.06);">
+          <div class="closed-cycle-header" style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding-bottom: 8px; margin-bottom: 8px; border-bottom: 1px dashed rgba(255, 255, 255, 0.08); font-size: 11px;">
+            <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px;">
+              <strong style="color: var(--text-primary); font-weight: 600;">Trade #${cycle.tradeNumber} • ${cycle.dateRange}</strong>
+              <span style="color: var(--text-muted);">Bought ${cycle.boughtQty} ${cycleQtyUnit} @ $${cycle.buyAvg.toFixed(2)} • Sold ${cycle.soldQty} @ $${cycle.sellAvg.toFixed(2)}</span>
+            </div>
+            <div>
+              <span style="color: var(--text-muted); font-size: 10px;">Realized P&L:</span>
+              <strong class="${cyclePLClass}" style="font-size: 12px; margin-left: 4px;">${cyclePLSign}$${Math.abs(cyclePL).toFixed(2)}</strong>
+            </div>
+          </div>
+          ${cycleItemsHTML}
+        </div>
+      `;
+    }).join('');
+  } else {
+    timelineHTML = cardData.transactions.slice()
+      .sort((a, b) => new Date(b.date) - new Date(a.date))
+      .map(renderTimelineItem)
+      .join('');
+  }
 
   // Retrieve local notes database to build notes history timeline
   let tickerTimelineHTML = '';
@@ -698,12 +934,35 @@ function createMasterCardHTML(cardData, listType) {
     const allNotes = JSON.parse(localStorage.getItem('portfolio_notes') || '[]');
     const combinedNotes = [];
 
-    // 1. Collect notes from portfolio_notes for this ticker
+    // Scope notes to this specific trade cycle's timeframe so prior closed cycles' notes don't bleed into a new trade
+    let cycleStartMs = -Infinity;
+    let cycleEndMs = Infinity;
+    if (Array.isArray(cardData.transactions) && cardData.transactions.length > 0) {
+      const txTimes = cardData.transactions
+        .map(tx => tx && tx.date ? new Date(tx.date).getTime() : NaN)
+        .filter(t => !isNaN(t));
+      if (txTimes.length > 0) {
+        const firstDay = new Date(Math.min(...txTimes));
+        firstDay.setHours(0, 0, 0, 0);
+        cycleStartMs = firstDay.getTime();
+        if (cardData.currentSharesToday === 0) {
+          const lastDay = new Date(Math.max(...txTimes));
+          lastDay.setHours(23, 59, 59, 999);
+          cycleEndMs = lastDay.getTime();
+        }
+      }
+    }
+
+    // 1. Collect notes from portfolio_notes for this ticker within this trade cycle
     allNotes.forEach(n => {
       if (n.ticker && n.ticker.trim().toUpperCase() === cardData.ticker.trim().toUpperCase()) {
         const dateStr = n.date || '2026-06-03';
         const timeStr = n.time || '00:00:00';
         const noteDate = new Date(`${dateStr}T${timeStr}`);
+        const noteMs = noteDate.getTime();
+        if (!isNaN(noteMs) && (noteMs < cycleStartMs || noteMs > cycleEndMs)) {
+          return;
+        }
         combinedNotes.push({
           author: n.author || 'Admin',
           timestamp: noteDate,
@@ -796,7 +1055,7 @@ function createMasterCardHTML(cardData, listType) {
               ${colorPillarHTML}
               <span class="card-asset-name">${cleanName}</span>
             </div>
-            ${optionExpiry ? `<span class="card-asset-expiry" style="color: var(--text-muted); font-size: 10px; display: block; margin-top: 2px;">${optionExpiry}</span>` : ''}
+            ${metaSubline ? `<span class="card-asset-expiry" style="color: var(--text-muted); font-size: 10px; display: block; margin-top: 2px;">${metaSubline}</span>` : ''}
           </div>
           ${assetTypeLabel === 'Stock' ? '' : `<span class="card-asset-type">${assetTypeLabel}</span>`}
           ${optionBadgeHTML ? `<div class="option-badges-row">${optionBadgeHTML}</div>` : ''}
@@ -913,6 +1172,9 @@ function renderLedger(rangeType, startDate, endDate) {
     }
   });
 
+  // Merge closed cards within this period only if ticker AND expiry date match
+  const finalCompletedCards = mergeCompletedCardsByContract(completedCards);
+
   // Render 🟢 Active Positions
   if (activeCards.length === 0) {
     activeList.innerHTML = `<div class="ledger-empty">No active positions in this period.</div>`;
@@ -921,10 +1183,10 @@ function renderLedger(rangeType, startDate, endDate) {
   }
 
   // Render ⚪ Closed Positions
-  if (completedCards.length === 0) {
+  if (finalCompletedCards.length === 0) {
     completedList.innerHTML = `<div class="ledger-empty">No closed positions in this period.</div>`;
   } else {
-    completedList.innerHTML = completedCards.map(c => createMasterCardHTML(c, 'closed')).join('');
+    completedList.innerHTML = finalCompletedCards.map(c => createMasterCardHTML(c, 'closed')).join('');
   }
 
   // Calculate and update Section 1 metrics
@@ -1963,8 +2225,8 @@ function getAssetStateBadge(cardData, startDate, endDate) {
   }
 }
 
-function getOptionExpiryDate(ticker, name) {
-  const expiryStr = getOptionExpiry(ticker, name);
+function getOptionExpiryDate(ticker, name, cycleTransactions) {
+  const expiryStr = getOptionExpiry(ticker, name, cycleTransactions);
   if (!expiryStr) return null;
   const match = expiryStr.match(/Exp\s+(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?/i);
   if (!match) return null;
@@ -2004,7 +2266,7 @@ function calculateTradeStatus(trade) {
     }
 
     const rawAssetName = typeof getAssetName === 'function' ? getAssetName(trade.ticker) : '';
-    const expiryDate = getOptionExpiryDate(trade.ticker, rawAssetName);
+    const expiryDate = getOptionExpiryDate(trade.ticker, rawAssetName, trade.transactions);
     if (expiryDate) {
       const currentDate = new Date((typeof SIMULATED_TODAY !== 'undefined' ? SIMULATED_TODAY : new Date()).getTime());
       currentDate.setHours(0, 0, 0, 0);
@@ -2084,12 +2346,16 @@ function initAINotesCollapsible() {
 }
 
 // Single Trade Actions
-window.deleteSingleTrade = async function(ticker, date) {
+window.deleteSingleTrade = async function(ticker, date, action, shares, price) {
   if (!confirm('Are you sure you want to delete this specific trade?')) return;
   const portfolioId = localStorage.getItem('active_portfolio_id') || 'long_term';
   const role = typeof window.getSessionRole === 'function' ? window.getSessionRole() : 'production';
+  const params = new URLSearchParams({ ticker, date });
+  if (action) params.set('action', action);
+  if (shares !== undefined && shares !== null && shares !== '') params.set('shares', String(shares));
+  if (price !== undefined && price !== null && price !== '') params.set('price', String(price));
   try {
-    const res = await fetch(`/api/trades/single?ticker=${encodeURIComponent(ticker)}&date=${encodeURIComponent(date)}`, {
+    const res = await fetch(`/api/trades/single?${params.toString()}`, {
       method: 'DELETE',
       headers: { 'x-user-role': role, 'x-portfolio-id': portfolioId }
     });
@@ -2106,7 +2372,7 @@ window.deleteSingleTrade = async function(ticker, date) {
 };
 
 
-window.editSingleTrade = function(ticker, date, shares, price, comment) {
+window.editSingleTrade = function(ticker, date, shares, price, comment, action) {
   const modal = document.getElementById('editSingleTradeModal');
   if (!modal) return;
   
@@ -2130,6 +2396,9 @@ window.editSingleTrade = function(ticker, date, shares, price, comment) {
 
   modal.setAttribute('data-ticker', ticker);
   modal.setAttribute('data-old-date', date);
+  modal.setAttribute('data-old-action', action || '');
+  modal.setAttribute('data-old-shares', shares !== undefined && shares !== null ? String(shares) : '');
+  modal.setAttribute('data-old-price', price !== undefined && price !== null ? String(price) : '');
   
   modal.classList.add('active');
 };
@@ -2174,8 +2443,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const portfolioId = localStorage.getItem('active_portfolio_id') || 'long_term';
       
       try {
-        const payload = { shares: parseFloat(shares), price: parseFloat(price) };
-        if (comment) payload.comment = comment;
+        const payload = { shares: parseFloat(shares), price: parseFloat(price), comment: comment };
         if (newTickerVal) payload.newTicker = newTickerVal;
         if (newDate) {
           const parts = newDate.split('-');
@@ -2193,7 +2461,15 @@ document.addEventListener('DOMContentLoaded', () => {
           }
         }
         
-        const res = await fetch(`/api/trades/single?ticker=${encodeURIComponent(ticker)}&date=${encodeURIComponent(oldDate)}`, {
+        const params = new URLSearchParams({ ticker, date: oldDate });
+        const oldAction = modal.getAttribute('data-old-action');
+        const oldShares = modal.getAttribute('data-old-shares');
+        const oldPrice = modal.getAttribute('data-old-price');
+        if (oldAction) params.set('action', oldAction);
+        if (oldShares) params.set('shares', oldShares);
+        if (oldPrice) params.set('price', oldPrice);
+
+        const res = await fetch(`/api/trades/single?${params.toString()}`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json', 'x-user-role': role, 'x-portfolio-id': portfolioId },
           body: JSON.stringify(payload)

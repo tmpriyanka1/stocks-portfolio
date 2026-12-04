@@ -269,7 +269,8 @@ function initFormSubmit() {
         return;
       }
 
-      const txDate = `${date}T${time}`;
+      const localDateObj = new Date(`${date}T${time}`);
+    const txDate = !isNaN(localDateObj.getTime()) ? localDateObj.toISOString() : `${date}T${time}`;
       const tx = {
         ticker: 'CASH',
         assetType: 'CASH',
@@ -371,7 +372,8 @@ function initFormSubmit() {
       return;
     }
 
-    const txDate = `${date}T${time}`;
+    const localDateObj = new Date(`${date}T${time}`);
+    const txDate = !isNaN(localDateObj.getTime()) ? localDateObj.toISOString() : `${date}T${time}`;
 
     const tx = {
       ticker: ticker,

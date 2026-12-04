@@ -502,6 +502,18 @@ function initCSVImporter() {
   }
 }
 
+function sortTransactionsChronologically(txList) {
+  return [...txList]
+    .map((tx, idx) => ({ tx, idx }))
+    .sort((a, b) => {
+      const da = a.tx && a.tx.date ? new Date(a.tx.date).getTime() : NaN;
+      const db = b.tx && b.tx.date ? new Date(b.tx.date).getTime() : NaN;
+      if (isNaN(da) || isNaN(db)) return a.idx - b.idx;
+      return da - db || a.idx - b.idx;
+    })
+    .map(item => item.tx);
+}
+
 function refreshPortfolioAssets() {
   // Retrieve transactions from storage
   const activePortfolio = localStorage.getItem('active_portfolio_id') || 'long_term';
@@ -528,10 +540,10 @@ function refreshPortfolioAssets() {
     txs = [];
   }
 
-  // Aggregate holdings
+  // Aggregate holdings (sorted chronologically to match ledger.js FIFO even for backdated entries)
   const groups = {};
 
-  txs.forEach(tx => {
+  sortTransactionsChronologically(txs).forEach(tx => {
     if (!tx || !tx.ticker) return;
     if (tx.ticker === 'CASH' || tx.assetType === 'CASH') return;
     if (!groups[tx.ticker]) {
@@ -614,6 +626,15 @@ function refreshPortfolioAssets() {
       g.avgCost = totalShares > 0 ? totalCost / totalShares : 0;
     } else {
       g.avgCost = 0;
+    }
+
+    // Reset per-position metadata when a position fully closes so a future re-entry
+    // on the same ticker does not inherit the previous closed trade's exit comment/expiry.
+    if (g.shares === 0) {
+      g.comment = '';
+      g.expiryDate = '';
+      g.erDate = '';
+      g.erTime = '';
     }
   });
 
@@ -741,9 +762,9 @@ function updateBalanceMetrics() {
     marketPrices = {};
   }
 
-  // ── 2. AGGREGATE OPEN POSITIONS (BUY-net shares per ticker) ──────────────
+  // ── 2. AGGREGATE OPEN POSITIONS (BUY-net shares per ticker, chronological FIFO) ─
   const openPositions = {}; // ticker → { shares, assetType, avgCost, lots: [] }
-  localTransactions.forEach(tx => {
+  sortTransactionsChronologically(localTransactions).forEach(tx => {
     if (!tx || !tx.ticker) return;
     if (tx.ticker === 'CASH' || tx.assetType === 'CASH') return;
     if (!openPositions[tx.ticker]) {
@@ -2596,7 +2617,7 @@ function initEditAssetModal() {
 
 async function deleteAsset(ticker) {
   if (!ticker) return;
-  if (!confirm(`Are you sure you want to completely delete all transaction records for ${ticker}? This action cannot be undone.`)) {
+  if (!confirm(`Are you sure you want to delete the open position for ${ticker}? Previously closed trades in the ledger will be preserved.`)) {
     return;
   }
 
@@ -2613,7 +2634,7 @@ async function deleteAsset(ticker) {
     updateBalanceMetrics();
     renderAssetsTable(activeFilterMode);
 
-    showToast(`✅ Asset ${ticker} has been completely deleted.`);
+    showToast(`✅ Open position for ${ticker} has been deleted (closed trade history preserved).`);
   } catch (err) {
     console.error('Delete asset error:', err);
     showToast(`⚠️ Failed to delete asset ${ticker} on server.`, true);

@@ -27,8 +27,45 @@ app.use(express.json());
 
 
 
-// Auto-commit middleware
+// Auto-commit middleware (serialized queue to prevent concurrent .git/index.lock collisions)
 const { exec } = require('child_process');
+let gitSyncInFlight = false;
+let gitSyncPendingMessage = null;
+
+function enqueueGitAutoCommit(message) {
+  gitSyncPendingMessage = message;
+  if (gitSyncInFlight) return;
+
+  const runNext = () => {
+    if (!gitSyncPendingMessage) {
+      gitSyncInFlight = false;
+      return;
+    }
+    gitSyncInFlight = true;
+    const commitMsg = gitSyncPendingMessage;
+    gitSyncPendingMessage = null;
+    const remote = process.env.GIT_TOKEN
+      ? `https://${process.env.GIT_TOKEN}@github.com/tmpriyanka1/stocks-portfolio.git`
+      : 'origin';
+    exec(
+      `git config user.name "Portfolio Bot" && git config user.email "bot@portfolio.com" && git add data/ && (git commit -m "${commitMsg}" || true) && git push ${remote} HEAD:main`,
+      { cwd: __dirname },
+      (err, stdout, stderr) => {
+        if (err) {
+          console.error("[Auto-Commit] Error Message:", err.message);
+          console.error("[Auto-Commit] Stderr:", stderr);
+          console.error("[Auto-Commit] Stdout:", stdout);
+        } else {
+          console.log("[Auto-Commit] Success:", stdout.trim());
+        }
+        runNext();
+      }
+    );
+  };
+
+  runNext();
+}
+
 app.use((req, res, next) => {
   res.on('finish', () => {
     if (['POST', 'PUT', 'DELETE'].includes(req.method) && res.statusCode >= 200 && res.statusCode < 300) {
@@ -45,19 +82,7 @@ app.use((req, res, next) => {
       const excludePaths = ['/api/login', '/api/forgot-password/otp', '/api/forgot-password/login'];
       if (!excludePaths.includes(req.path) && req.path.startsWith('/api/')) {
         const timestamp = new Date().toISOString();
-        const message = `Data modification ${timestamp}`;
-        const remote = process.env.GIT_TOKEN
-          ? `https://${process.env.GIT_TOKEN}@github.com/tmpriyanka1/stocks-portfolio.git`
-          : 'origin';
-        exec(`git config user.name "Portfolio Bot" && git config user.email "bot@portfolio.com" && git add data/ && (git commit -m "${message}" || true) && git push ${remote} HEAD:main`, { cwd: __dirname }, (err, stdout, stderr) => {
-          if (err) {
-            console.error("[Auto-Commit] Error Message:", err.message);
-            console.error("[Auto-Commit] Stderr:", stderr);
-            console.error("[Auto-Commit] Stdout:", stdout);
-          } else {
-            console.log("[Auto-Commit] Success:", stdout.trim());
-          }
-        });
+        enqueueGitAutoCommit(`Data modification ${timestamp}`);
       }
     }
   });
@@ -470,7 +495,121 @@ app.post('/api/trades', (req, res) => {
   }
 });
 
-// DELETE /api/trades/ticker/:ticker - Remove all trade records for a given ticker
+// Shared FIFO helper: identify which lines belong to currently open lot(s) for a ticker
+// so Edit Asset and Delete Asset never wipe out previously closed BUY/SELL trade history.
+function analyzeTickerOpenLots(lines, targetTicker) {
+  const parsedEntries = lines.map((line, index) => {
+    if (!line.trim()) return { index, raw: line, trade: null, matches: false };
+    try {
+      const trade = JSON.parse(line);
+      const matches = Boolean(trade.ticker && trade.ticker.trim().toUpperCase() === targetTicker);
+      return { index, raw: line, trade, matches };
+    } catch (err) {
+      return { index, raw: line, trade: null, matches: false };
+    }
+  });
+
+  // Sort matching ticker entries chronologically (matching ledger.js) while retaining original indices
+  const matchingEntries = parsedEntries
+    .filter(entry => entry.matches && entry.trade)
+    .sort((a, b) => {
+      const da = new Date(a.trade.date).getTime();
+      const db = new Date(b.trade.date).getTime();
+      if (isNaN(da) || isNaN(db)) return a.index - b.index;
+      return da - db || a.index - b.index;
+    });
+
+  let runningShares = 0;
+  const openLongLots = [];
+  const openShortLots = [];
+
+  for (const entry of matchingEntries) {
+    const action = String(entry.trade.action || 'BUY').trim().toUpperCase();
+    const qty = parseFloat(entry.trade.shares) || 0;
+    if (qty <= 0) continue;
+
+    if (action === 'BUY') {
+      let remaining = qty;
+      if (runningShares < 0) {
+        while (remaining > 0 && openShortLots.length > 0) {
+          const lot = openShortLots[0];
+          if (lot.remainingShares <= remaining) {
+            remaining -= lot.remainingShares;
+            openShortLots.shift();
+          } else {
+            lot.remainingShares -= remaining;
+            remaining = 0;
+          }
+        }
+      }
+      if (remaining > 0) {
+        openLongLots.push({
+          index: entry.index,
+          trade: entry.trade,
+          originalShares: qty,
+          remainingShares: remaining
+        });
+      }
+      runningShares += qty;
+    } else if (action === 'SELL') {
+      let remaining = qty;
+      if (runningShares > 0) {
+        while (remaining > 0 && openLongLots.length > 0) {
+          const lot = openLongLots[0];
+          if (lot.remainingShares <= remaining) {
+            remaining -= lot.remainingShares;
+            openLongLots.shift();
+          } else {
+            lot.remainingShares -= remaining;
+            remaining = 0;
+          }
+        }
+      }
+      if (remaining > 0) {
+        openShortLots.push({
+          index: entry.index,
+          trade: entry.trade,
+          originalShares: qty,
+          remainingShares: remaining
+        });
+      }
+      runningShares -= qty;
+    }
+  }
+
+  return { parsedEntries, openLongLots, openShortLots };
+}
+
+// Helper: delete only the currently open FIFO lot(s) for a ticker, preserving all closed history
+function deleteOpenPositionLines(lines, targetTicker) {
+  const { parsedEntries, openLongLots, openShortLots } = analyzeTickerOpenLots(lines, targetTicker);
+  const openLotByIndex = new Map();
+  for (const lot of [...openLongLots, ...openShortLots]) {
+    openLotByIndex.set(lot.index, lot);
+  }
+
+  const remainingLines = [];
+  let deletedCount = 0;
+
+  for (const entry of parsedEntries) {
+    if (!entry.raw.trim()) continue;
+    if (entry.matches && openLotByIndex.has(entry.index)) {
+      const lot = openLotByIndex.get(entry.index);
+      const closedShares = lot.originalShares - lot.remainingShares;
+      deletedCount++;
+      if (closedShares > 1e-9) {
+        const closedPortion = { ...lot.trade, shares: Number(closedShares.toFixed(8)) };
+        remainingLines.push(JSON.stringify(closedPortion));
+      }
+    } else {
+      remainingLines.push(entry.raw);
+    }
+  }
+
+  return { remainingLines, deletedCount };
+}
+
+// DELETE /api/trades/ticker/:ticker - Remove only the currently open position for a ticker, preserving closed trade history
 app.delete('/api/trades/ticker/:ticker', (req, res) => {
   try {
     ensureDbExists(req);
@@ -481,25 +620,11 @@ app.delete('/api/trades/ticker/:ticker', (req, res) => {
     const tradesPath = getDatabasePath(req, 'trades.ndjson');
     const fileContent = fs.readFileSync(tradesPath, 'utf8');
     const lines = fileContent.split('\n');
-    const remainingLines = [];
-    let deletedCount = 0;
 
-    for (const line of lines) {
-      if (!line.trim()) continue;
-      try {
-        const trade = JSON.parse(line);
-        if (trade.ticker && trade.ticker.trim().toUpperCase() === tickerToDelete) {
-          deletedCount++;
-        } else {
-          remainingLines.push(line);
-        }
-      } catch (err) {
-        remainingLines.push(line);
-      }
-    }
+    const { remainingLines, deletedCount } = deleteOpenPositionLines(lines, tickerToDelete);
 
     fs.writeFileSync(tradesPath, remainingLines.join('\n') + (remainingLines.length ? '\n' : ''), 'utf8');
-    console.log(`Deleted ${deletedCount} trades for ticker ${tickerToDelete}`);
+    console.log(`Deleted ${deletedCount} open trade lot(s) for ticker ${tickerToDelete} (closed history preserved)`);
     res.status(200).json({ success: true, deletedCount });
   } catch (error) {
     console.error('Error deleting trades:', error);
@@ -507,7 +632,67 @@ app.delete('/api/trades/ticker/:ticker', (req, res) => {
   }
 });
 
-// PUT /api/trades/ticker/:ticker - Overwrite trade records for a given ticker
+// Helper: update only the currently open FIFO lot(s) for a ticker so previously
+// closed BUY/SELL trades for the same ticker are never deleted on Edit Asset.
+function updateOpenPositionLines(lines, targetTicker, newTradeFields) {
+  const { parsedEntries, openLongLots } = analyzeTickerOpenLots(lines, targetTicker);
+
+  const openLotByIndex = new Map();
+  for (const lot of openLongLots) {
+    openLotByIndex.set(lot.index, lot);
+  }
+
+  // Preserve the original entry date of the open position when available
+  const preservedDate = openLongLots.length > 0 && openLongLots[0].trade.date
+    ? openLongLots[0].trade.date
+    : new Date().toISOString();
+
+  const newTradeRecord = {
+    ...newTradeFields,
+    date: preservedDate
+  };
+
+  // Determine where to place the updated open BUY record:
+  // - If all open lots are completely unclosed (no partial sell), replace in-place at the first open lot.
+  // - If any open lot was partially sold (closedShares > 0), keep the closed portion in-place and append
+  //   the edited open lot at the end (after the partial SELL) so FIFO still matches the partial SELL first.
+  const hasPartiallyClosedOpenLot = openLongLots.some(
+    lot => lot.originalShares - lot.remainingShares > 1e-9
+  );
+  const firstOpenIndex = openLongLots.length > 0 ? openLongLots[0].index : -1;
+
+  const remainingLines = [];
+  let insertedUpdatedRecord = false;
+
+  for (const entry of parsedEntries) {
+    if (!entry.raw.trim()) continue;
+
+    if (entry.matches && openLotByIndex.has(entry.index)) {
+      const lot = openLotByIndex.get(entry.index);
+      const closedShares = lot.originalShares - lot.remainingShares;
+
+      if (closedShares > 1e-9) {
+        // Preserve the already-closed portion of this BUY lot so historical SELL P&L stays exact
+        const closedPortion = { ...lot.trade, shares: Number(closedShares.toFixed(8)) };
+        remainingLines.push(JSON.stringify(closedPortion));
+      } else if (!hasPartiallyClosedOpenLot && !insertedUpdatedRecord && entry.index === firstOpenIndex) {
+        remainingLines.push(JSON.stringify(newTradeRecord));
+        insertedUpdatedRecord = true;
+      }
+      // Unclosed open lot(s) are replaced by newTradeRecord
+    } else {
+      remainingLines.push(entry.raw);
+    }
+  }
+
+  if (!insertedUpdatedRecord) {
+    remainingLines.push(JSON.stringify(newTradeRecord));
+  }
+
+  return { remainingLines, newTradeRecord };
+}
+
+// PUT /api/trades/ticker/:ticker - Update the open position for a given ticker without deleting closed trade history
 app.put('/api/trades/ticker/:ticker', (req, res) => {
   try {
     ensureDbExists(req);
@@ -532,50 +717,36 @@ app.put('/api/trades/ticker/:ticker', (req, res) => {
     const parsedSL = stopLoss !== undefined ? parseFloat(stopLoss) : 0;
     const finalAssetType = assetType ? assetType.trim().toLowerCase() : 'stocks';
 
-    // 1. Read existing file and filter out trades for this ticker
+    // 1. Read existing file
     const tradesPath = getDatabasePath(req, 'trades.ndjson');
     const fileContent = fs.readFileSync(tradesPath, 'utf8');
     const lines = fileContent.split('\n');
-    const remainingLines = [];
 
-    for (const line of lines) {
-      if (!line.trim()) continue;
-      try {
-        const trade = JSON.parse(line);
-        if (trade.ticker && trade.ticker.trim().toUpperCase() !== targetTicker) {
-          remainingLines.push(line);
-        }
-      } catch (err) {
-        remainingLines.push(line);
-      }
-    }
-
-    // 2. Construct the new BUY trade record representing the updated holdings
-    const newTradeRecord = {
+    // 2. Construct the updated open BUY trade fields
+    const newTradeFields = {
       ticker: finalTicker,
       shares: parsedShares,
       price: parsedPrice,
       action: 'BUY',
       assetType: finalAssetType,
-      date: new Date().toISOString(),
       comment: req.body.comment !== undefined ? req.body.comment : '',
       stopLoss: parsedSL
     };
 
     if (req.body.erDate) {
-      newTradeRecord.erDate = req.body.erDate;
-      newTradeRecord.erTime = req.body.erTime || 'AH';
+      newTradeFields.erDate = req.body.erDate;
+      newTradeFields.erTime = req.body.erTime || 'AH';
     }
 
     if (finalAssetType === 'options') {
-      newTradeRecord['Expiry Date'] = expiryDate || '';
+      newTradeFields['Expiry Date'] = expiryDate || '';
     }
 
-    // 3. Append the new record to the filtered lines and write back
-    remainingLines.push(JSON.stringify(newTradeRecord));
+    // 3. Replace only the currently open lot(s), preserving all previously closed trades
+    const { remainingLines, newTradeRecord } = updateOpenPositionLines(lines, targetTicker, newTradeFields);
     fs.writeFileSync(tradesPath, remainingLines.join('\n') + '\n', 'utf8');
 
-    console.log(`Successfully updated trade record for ${targetTicker} via PUT`);
+    console.log(`Successfully updated open trade record for ${targetTicker} via PUT`);
     res.status(200).json({ success: true, trade: newTradeRecord });
   } catch (error) {
     console.error('Error updating trade:', error);
@@ -585,7 +756,29 @@ app.put('/api/trades/ticker/:ticker', (req, res) => {
 
 
 
-// DELETE /api/trades/single - Delete a specific trade by ticker and date
+// Helper: match a single trade by ticker + date, with optional action/shares/price tie-breakers
+// so duplicate-timestamp trades on the same ticker are disambiguated cleanly.
+function matchesSingleTrade(trade, query) {
+  if (!trade || trade.ticker !== query.ticker || trade.date !== query.date) {
+    return false;
+  }
+  if (query.action && String(trade.action || '').trim().toUpperCase() !== String(query.action).trim().toUpperCase()) {
+    return false;
+  }
+  if (query.shares !== undefined && query.shares !== '' && !isNaN(parseFloat(query.shares))) {
+    if (Math.abs((parseFloat(trade.shares) || 0) - parseFloat(query.shares)) > 1e-6) {
+      return false;
+    }
+  }
+  if (query.price !== undefined && query.price !== '' && !isNaN(parseFloat(query.price))) {
+    if (Math.abs((parseFloat(trade.price) || 0) - parseFloat(query.price)) > 1e-6) {
+      return false;
+    }
+  }
+  return true;
+}
+
+// DELETE /api/trades/single - Delete a specific trade by ticker and date (with optional tie-breakers)
 app.delete('/api/trades/single', (req, res) => {
   try {
     ensureDbExists(req);
@@ -602,7 +795,7 @@ app.delete('/api/trades/single', (req, res) => {
       if (!line.trim()) continue;
       try {
         const trade = JSON.parse(line);
-        if (!deleted && trade.ticker === ticker && trade.date === date) {
+        if (!deleted && matchesSingleTrade(trade, req.query)) {
           deleted = true;
         } else {
           remainingLines.push(line);
@@ -620,7 +813,7 @@ app.delete('/api/trades/single', (req, res) => {
   }
 });
 
-// PUT /api/trades/single - Update a specific trade by ticker and date
+// PUT /api/trades/single - Update a specific trade by ticker and date (with optional tie-breakers)
 app.put('/api/trades/single', (req, res) => {
   try {
     ensureDbExists(req);
@@ -640,7 +833,7 @@ app.put('/api/trades/single', (req, res) => {
       if (!line.trim()) continue;
       try {
         const trade = JSON.parse(line);
-        if (!updated && trade.ticker === ticker && trade.date === date) {
+        if (!updated && matchesSingleTrade(trade, req.query)) {
           trade.shares = shares !== undefined ? parseFloat(shares) : trade.shares;
           trade.price = price !== undefined ? parseFloat(price) : trade.price;
           trade.action = action || trade.action;
@@ -1135,14 +1328,15 @@ app.post('/api/users', (req, res) => {
     };
     fs.appendFileSync(USERS_DB_PATH, JSON.stringify(userRecord) + '\n', 'utf8');
     console.log(`[User Management] Added new user: ${userRecord.username} (${userRecord.role})`);
-    res.status(201).json(userRecord);
+    const { password: _pw, ...safeUserRecord } = userRecord;
+    res.status(201).json(safeUserRecord);
   } catch (error) {
     console.error('Error saving user:', error);
     res.status(500).json({ error: 'Internal Server Error while saving user.' });
   }
 });
 
-// GET /api/users - Retrieve registered users list
+// GET /api/users - Retrieve registered users list (without exposing passwords)
 app.get('/api/users', (req, res) => {
   try {
     ensureDbExists();
@@ -1151,7 +1345,10 @@ app.get('/api/users', (req, res) => {
       .split('\n')
       .map(line => line.trim())
       .filter(line => line.length > 0)
-      .map(line => JSON.parse(line));
+      .map(line => {
+        const { password: _pw, ...safeUser } = JSON.parse(line);
+        return safeUser;
+      });
     res.status(200).json(users);
   } catch (e) {
     res.status(200).json([]);
@@ -1373,10 +1570,14 @@ app.post('/api/profile/update', (req, res) => {
   }
 });
 
-// POST /api/password - Update password handler
+// POST /api/password - Update password handler (verifies current password and persists to users.ndjson)
 app.post('/api/password', (req, res) => {
   try {
-    const { currentPassword, newPassword } = req.body;
+    ensureDbExists();
+    const { username, currentPassword, newPassword } = req.body;
+    if (!username || typeof username !== 'string' || username.trim() === '') {
+      return res.status(400).json({ error: "Username is required." });
+    }
     if (!currentPassword || !newPassword) {
       return res.status(400).json({ error: "Missing password parameters." });
     }
@@ -1390,7 +1591,31 @@ app.post('/api/password', (req, res) => {
       return res.status(400).json({ error: "Password must include alphabets, numbers, and special characters." });
     }
 
-    console.log(`[Security] Password update requested.`);
+    const fileContent = fs.readFileSync(USERS_DB_PATH, 'utf8');
+    const users = fileContent
+      .split('\n')
+      .map(line => line.trim())
+      .filter(line => line.length > 0)
+      .map(line => JSON.parse(line));
+
+    const targetName = username.trim().toLowerCase();
+    const matchedUser = users.find(u => u.username && u.username.toLowerCase() === targetName);
+    if (!matchedUser) {
+      return res.status(404).json({ error: "User not found." });
+    }
+    if (matchedUser.password !== currentPassword) {
+      return res.status(400).json({ error: "Current Password is incorrect." });
+    }
+
+    const updatedLines = users.map(u => {
+      if (u.username && u.username.toLowerCase() === targetName) {
+        u.password = newPassword;
+      }
+      return JSON.stringify(u);
+    });
+
+    fs.writeFileSync(USERS_DB_PATH, updatedLines.join('\n') + '\n', 'utf8');
+    console.log(`[Security] Password updated for user: ${matchedUser.username}`);
     res.status(200).json({ success: true, message: "Password updated successfully" });
   } catch (error) {
     console.error('Error handling password update:', error);

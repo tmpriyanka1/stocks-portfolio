@@ -269,6 +269,7 @@
 {"ticker":"NET","shares":15,"price":331.88,"action":"BUY","assetType":"stocks","date":"2026-10-26T09:17:20","comment":"","stopLoss":0}
 {"ticker":"NTRA","shares":12,"price":404.99,"action":"BUY","assetType":"stocks","date":"2026-10-26T09:17:45","comment":"","stopLoss":0}
 {"ticker":"SPY $765 CALL","shares":5,"price":13.5,"action":"BUY","assetType":"options","date":"2026-10-27T16:19:49.967Z","comment":"Closed spy calls with loss because it hits our SL.","stopLoss":0,"Expiry Date":"2026-11-20"}
+{"ticker":"SOXL","shares":55,"price":90.95,"action":"BUY","assetType":"stocks","date":"2026-10-27T16:21:43.510Z","comment":"Added SOXL because SPY buy alert triggered.","stopLoss":90}
 {"ticker":"SPY $765 CALL","shares":5,"price":15.12,"action":"SELL","assetType":"options","date":"2026-10-27T16:23:01.891Z","comment":"Quick sell from portfolio drawer","stopLoss":0,"Expiry Date":""}
 {"ticker":"NET","shares":15,"price":328.56,"action":"SELL","assetType":"stocks","date":"2026-10-27T20:11:36.274Z","comment":"Prof suggested to pick snow instead of NET.  NET and SNOW both are high beta stocks so, we closed NET with almost breakeven.","stopLoss":0}
 {"ticker":"DELL","shares":10,"price":502.59,"action":"BUY","assetType":"stocks","date":"2026-10-27T20:21:34.842Z","comment":"DELL suggested by prof,  it broke short term downtrend and it rise along with Semis and AI.","stopLoss":0}
@@ -283,16 +284,27 @@
 {"ticker":"DELL","shares":10,"price":474.04,"action":"SELL","assetType":"stocks","date":"2026-10-29T18:38:02.615Z","comment":"Closed DELL to reduce risk ahead of INTEL earnings.","stopLoss":0}
 {"ticker":"SPY $760 CALL","shares":3,"price":18.68,"action":"BUY","assetType":"options","date":"2026-10-29T12:04:10","comment":"","stopLoss":0,"Expiry Date":"2026-11-30"}
 {"ticker":"SNOW","shares":9,"price":304.5,"action":"SELL","assetType":"stocks","date":"2026-10-30T17:49:21.936Z","comment":"Closed SNOW when it hits SL and market is in very bearish.","stopLoss":0}
+{"ticker":"SOXL","shares":55,"price":80,"action":"SELL","assetType":"stocks","date":"2026-10-30T17:49:47.855Z","comment":"Closed SOXL when it hits SL and market is in very bearish.","stopLoss":0}
+{"ticker":"SPY $755 CALL","shares":25,"price":14.5,"action":"BUY","assetType":"options","date":"2026-10-30T10:50:20","comment":"","stopLoss":0,"Expiry Date":"2026-11-20"}
+{"ticker":"SPY $755 CALL","shares":25,"price":13.54,"action":"SELL","assetType":"options","date":"2026-10-30T17:52:10.273Z","comment":"We expected SPY should bounce a little from its low but unfortunately it breaks our SL.","stopLoss":0,"Expiry Date":""}
 {"ticker":"SLV","shares":160,"price":44.33,"action":"BUY","assetType":"stocks","date":"2026-10-30T10:52:37","comment":"","stopLoss":0}
 {"ticker":"SPY $760 CALL","shares":3,"price":14.52,"action":"SELL","assetType":"options","date":"2026-11-04T15:03:31.268Z","comment":"Quick sell from portfolio drawer","stopLoss":0,"Expiry Date":""}
 {"ticker":"SPY $765 PUT","shares":4,"price":14.95,"action":"BUY","assetType":"options","date":"2026-11-04T07:03:37","comment":"","stopLoss":0,"Expiry Date":"2026-12-31"}
 {"ticker":"LABU","shares":20,"price":256.71,"action":"BUY","assetType":"stocks","date":"2026-11-04T12:36:53","comment":"","stopLoss":0}
 {"ticker":"SPY $765 PUT","shares":4,"price":24,"action":"SELL","assetType":"options","date":"2026-11-05T15:22:58.681Z","comment":"Closed Spy puts when it reaches our first target price .","stopLoss":0,"Expiry Date":""}
 {"ticker":"TSLA","shares":13,"price":348.29,"action":"SELL","assetType":"stocks","date":"2026-11-05T15:32:41.663Z","comment":"Due to midterm elections tesla dropped so we closed our position.","stopLoss":0}
+{"ticker":"SPY $755 CALL","shares":21,"price":43.02,"action":"BUY","assetType":"options","date":"2026-11-05T07:57:59","comment":"","stopLoss":0,"Expiry Date":"2027-06-30"}
 {"ticker":"LABU","shares":20,"price":215.41,"action":"SELL","assetType":"stocks","date":"2026-11-05T17:34:33.266Z","comment":"Expected a bounce but unfortunately it didn’t and spy value below 740. So we closed Labu with loss","stopLoss":0}
+{"ticker":"SPY $755 CALL","shares":21,"price":47.81,"action":"SELL","assetType":"options","date":"2026-11-09T18:13:37.054Z","comment":"Closed all our SPY calls to lock in the profits. Even though we had more time left on the contracts, holding through the CPI release is a coin flip. If the market pulls back after CPI like we expect, we can buy again.","stopLoss":0,"Expiry Date":""}
 {"ticker":"SPXW $7500 PUT","shares":1,"price":25,"action":"BUY","assetType":"options","date":"2026-11-09T10:14:13","comment":"","stopLoss":0,"Expiry Date":"2026-11-11"}
 {"ticker":"SPXW $7500 PUT","shares":1,"price":38.2,"action":"SELL","assetType":"options","date":"2026-11-10T16:05:07.218Z","comment":"Closed SPX call with almost 60% profit ahead of expiry.","stopLoss":0,"Expiry Date":""}
+{"ticker":"SPY $755 CALL","shares":23,"price":44.11,"action":"BUY","assetType":"options","date":"2026-11-10T10:30:26","comment":"","stopLoss":0,"Expiry Date":"2027-06-17"}
+{"ticker":"SPY $755 CALL","shares":23,"price":50.1,"action":"SELL","assetType":"options","date":"2026-11-11T14:15:27.677Z","comment":"Locked in +13% profit and fully closed SPY calls. Expecting a pullback once SPY hits the $760s resistance zone, so locking profits and planning to reenter at dip again.","stopLoss":0,"Expiry Date":""}
+{"ticker":"SPY $762 PUT","shares":28,"price":9.11,"action":"BUY","assetType":"options","date":"2026-11-11T09:14:11","comment":"","stopLoss":0,"Expiry Date":"2026-11-30"}
+{"ticker":"SPY $762 PUT","shares":28,"price":10.81,"action":"SELL","assetType":"options","date":"2026-11-12T13:30:22.353Z","comment":"Closed all spy puts with 18% profit before market opens at pullback.","stopLoss":0,"Expiry Date":""}
+{"ticker":"SPY $755 CALL","shares":4,"price":49.21,"action":"BUY","assetType":"options","date":"2026-11-12T07:30:02","comment":"","stopLoss":0,"Expiry Date":"2027-06-17"}
 {"ticker":"SPY $762 PUT","shares":42,"price":7.700000000000001,"action":"BUY","assetType":"options","date":"2026-11-12T16:25:25.509Z","comment":"Closed all spy puts with 18% profit before market opens at pullback.","stopLoss":0,"Expiry Date":"2026-11-30"}
+{"ticker":"SPY $755 CALL","shares":4,"price":52.55,"action":"SELL","assetType":"options","date":"2026-11-12T16:30:20.492Z","comment":"Spy reached to resistance and expects market to pullbacks so we closed spy calls.","stopLoss":0,"Expiry Date":""}
 {"ticker":"SPY $762 PUT","shares":28,"price":10.8,"action":"SELL","assetType":"options","date":"2026-11-12T21:02:33.022Z","comment":"Trimmed SPY puts at almost 40% profit when premium value hits our target.","stopLoss":0,"Expiry Date":""}
 {"ticker":"SPY $762 PUT","shares":14,"price":13.16,"action":"SELL","assetType":"options","date":"2026-11-13T15:13:30.607Z","comment":"Closed all spy calls when spy hits our target.","stopLoss":0,"Expiry Date":""}
 {"ticker":"SPY $755 CALL","shares":14,"price":47,"action":"BUY","assetType":"options","date":"2026-11-13T15:15:46.742Z","comment":"Spy reached to resistance and expects market to pullbacks so we closed spy calls.","stopLoss":0,"Expiry Date":"2027-06-17"}

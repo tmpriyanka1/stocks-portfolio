@@ -322,3 +322,4 @@
 {"ticker":"VIX $19 CALL","shares":49,"price":1.45,"action":"BUY","assetType":"options","date":"2026-12-02T11:13:45","comment":"","stopLoss":0,"Expiry Date":"2026-12-16"}
 {"ticker":"VIX $19 CALL","shares":49,"price":2.31,"action":"SELL","assetType":"options","date":"2026-12-04T02:18:45.766Z","comment":"Closed VIX calls to locked in profits before market opens.","stopLoss":0,"Expiry Date":""}
 {"ticker":"VIX $22 CALL","shares":49,"price":1.29,"action":"BUY","assetType":"options","date":"2026-12-03T14:18:50.000Z","comment":"","stopLoss":0,"Expiry Date":"2026-12-16"}
+{"ticker":"VIX $22 CALL","shares":49,"price":0.75,"action":"SELL","assetType":"options","date":"2026-12-04T02:21:29.476Z","comment":"Closed VIX calls to reduce risk ahead of jobs report tomorrow.","stopLoss":0,"Expiry Date":""}

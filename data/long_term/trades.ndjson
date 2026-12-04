@@ -321,3 +321,4 @@
 {"ticker":"SPY $755 CALL","shares":33,"price":36,"action":"SELL","assetType":"options","date":"2026-12-01T18:38:07.498Z","comment":"Since the market is in a downtrend, we are closing our SPY calls at a loss to protect our capital from further time decay.","stopLoss":0,"Expiry Date":""}
 {"ticker":"VIX $19 CALL","shares":49,"price":1.45,"action":"BUY","assetType":"options","date":"2026-12-02T11:13:45","comment":"","stopLoss":0,"Expiry Date":"2026-12-16"}
 {"ticker":"VIX $19 CALL","shares":49,"price":2.31,"action":"SELL","assetType":"options","date":"2026-12-04T02:18:45.766Z","comment":"Closed VIX calls to locked in profits before market opens.","stopLoss":0,"Expiry Date":""}
+{"ticker":"VIX $22 CALL","shares":49,"price":1.29,"action":"BUY","assetType":"options","date":"2026-12-03T14:18:50.000Z","comment":"","stopLoss":0,"Expiry Date":"2026-12-16"}

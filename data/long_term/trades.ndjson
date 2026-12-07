@@ -327,6 +327,6 @@
 {"ticker":"SPY $740 PUT","shares":14,"price":14.65,"action":"SELL","assetType":"options","date":"2026-12-04T02:24:52.428Z","comment":"Closed SPY puts to locked in profits ahead of job reports and spy is swinging between 737 to 740. we thought its the best price to close.","stopLoss":0,"Expiry Date":""}
 {"ticker":"QQQ $630 PUT","shares":7,"price":5.7,"action":"BUY","assetType":"options","date":"2026-12-04T19:53:12.000Z","comment":"","stopLoss":0,"Expiry Date":"2026-12-18"}
 {"ticker":"QQQ $630 PUT","shares":7,"price":7.65,"action":"SELL","assetType":"options","date":"2026-12-04T20:35:34.198Z","comment":"Closed QQQ calls to locked in profits and avoid premium decay during weekend.","stopLoss":0,"Expiry Date":""}
-{"ticker":"SNDK $100 CALL","shares":3,"price":30.64,"action":"BUY","assetType":"options","date":"2026-12-07T18:49:27.000Z","comment":"","stopLoss":0,"Expiry Date":"2028-01-21"}
+{"ticker":"SNDK $100 CALL","shares":2,"price":30.64,"action":"BUY","assetType":"options","comment":"","stopLoss":0,"Expiry Date":"2028-01-21","date":"2026-12-07T18:49:27.000Z"}
 {"ticker":"SPY $735 CALL","shares":7,"price":4.05,"action":"BUY","assetType":"options","date":"2026-12-07T18:50:06.000Z","comment":"","stopLoss":0,"Expiry Date":"2026-12-18"}
 {"ticker":"SPY $735 CALL","shares":7,"price":4.2,"action":"BUY","assetType":"options","date":"2026-12-07T18:51:07.327Z","comment":"Quick buy from portfolio drawer","stopLoss":0,"Expiry Date":""}

@@ -332,3 +332,4 @@
 {"ticker":"SPY $735 CALL","shares":7,"price":4.2,"action":"BUY","assetType":"options","date":"2026-12-07T18:51:07.327Z","comment":"Quick buy from portfolio drawer","stopLoss":0,"Expiry Date":""}
 {"ticker":"SPY $735 CALL","shares":7,"price":4.6,"action":"SELL","assetType":"options","date":"2026-12-08T16:27:31.993Z","comment":"Trimmed spy calls at our target and ahead of fomc.","stopLoss":0,"Expiry Date":""}
 {"ticker":"SPY $735 CALL","shares":7,"price":4.12,"action":"SELL","assetType":"options","date":"2026-12-08T18:24:00.650Z","comment":"Closed remaining spy calls at breakeven.","stopLoss":0,"Expiry Date":""}
+{"ticker":"ANT $100 PUT","shares":7,"price":2.45,"action":"BUY","assetType":"options","date":"2026-12-09T16:18:39.000Z","comment":"","stopLoss":0,"Expiry Date":"2026-12-31"}

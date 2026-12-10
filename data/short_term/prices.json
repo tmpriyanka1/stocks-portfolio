@@ -1,6 +1,6 @@
 {
   "AAOX": 11.32,
-  "ORCL": 96.5,
+  "ORCL": 96.4,
   "ORCL $150 CALL": 2.08,
   "AVGO $400 CALL": 0.01,
   "AMZN $250 CALL": 15,
@@ -15,7 +15,8 @@
   "NVDA $175 CALL": 13.47,
   "SPY $762 PUT": 63.16,
   "SPY $748 CALL": 0.12,
-  "QQQ $635 CALL": 18.45,
+  "QQQ $635 CALL": 18.23,
   "QQQ 640 CALL": 15.63,
-  "QQQ $640 PUT": 10.22
+  "QQQ $640 PUT": 10.27,
+  "SPY $730 CALL": 5
 }

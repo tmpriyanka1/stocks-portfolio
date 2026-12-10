@@ -335,3 +335,4 @@
 {"ticker":"ANT $100 PUT","shares":7,"price":2.45,"action":"BUY","assetType":"options","date":"2026-12-09T16:18:39.000Z","comment":"","stopLoss":0,"Expiry Date":"2026-12-31"}
 {"ticker":"SPXW $7250 CALL","shares":1,"price":22,"action":"BUY","assetType":"options","date":"2026-12-09T18:51:21.000Z","comment":"","stopLoss":0,"Expiry Date":"2026-12-09"}
 {"ticker":"SPXW $7250 CALL","shares":1,"price":11.11,"action":"SELL","assetType":"options","date":"2026-12-09T20:11:25.261Z","comment":"Bought this SPX call ahead of the FOMC announcement and quickly exited after price moved against the position.","stopLoss":0,"Expiry Date":""}
+{"ticker":"SPY $715 CALL","shares":7,"price":7,"action":"BUY","assetType":"options","date":"2026-12-10T18:51:10.000Z","comment":"","stopLoss":0,"Expiry Date":"2027-06-30"}

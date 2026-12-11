@@ -1924,18 +1924,11 @@ async function updateLivePrices() {
   const now = Date.now();
   const shouldSyncServer = (now - lastServerSyncTime) >= SERVER_SYNC_INTERVAL || lastServerSyncTime === 0;
 
-  // Build a deduplicated list of tickers to fetch
+  // Build a deduplicated list of ONLY currently open positions + their underlying tickers
+  // (avoids blasting 100+ closed/expired historical tickers that trigger rate limits & timeouts)
   const tickerSet = new Set();
   const osiToOriginalMap = {};
-  let allAssetsToFetch = [...portfolioAssets];
-  try {
-    const txs = JSON.parse(localStorage.getItem('portfolio_transactions') || '[]');
-    txs.forEach(tx => {
-      if (tx.ticker && !allAssetsToFetch.some(a => a.ticker === tx.ticker)) {
-        allAssetsToFetch.push({ ticker: tx.ticker, type: tx.assetType || 'stocks' });
-      }
-    });
-  } catch(e) {}
+  const allAssetsToFetch = [...portfolioAssets];
 
   for (const asset of allAssetsToFetch) {
     if (asset.ticker) {
@@ -1976,7 +1969,7 @@ async function updateLivePrices() {
   try {
     const res = await fetch(
       `/api/market-prices?tickers=${encodeURIComponent(tickersToFetch.join(','))}`,
-      { signal: AbortSignal.timeout(12000) }
+      { signal: AbortSignal.timeout(20000) }
     );
     if (res.ok) {
       const uwPayload = await res.json();
@@ -2000,7 +1993,7 @@ async function updateLivePrices() {
       }
 
       for (const item of items) {
-        let t = (item.ticker || item.symbol || '').toUpperCase();
+        let t = (item.symbol || item.ticker || '').toUpperCase();
         if (!t) continue;
 
         // Map the backend returned OSI/symbol back to the original UI ticker (e.g. "SPY @735 CALL")
@@ -2008,8 +2001,11 @@ async function updateLivePrices() {
           t = osiToOriginalMap[t];
         }
 
-        // Extract live market price
-        const livePrice = parseFloat(item.price || item.last_price || item.last || item.current_price || item.mid || ((parseFloat(item.bid || 0) + parseFloat(item.ask || 0)) / 2)) || 0;
+        // Extract live market price (supports NBBO bid/ask midpoint for low-volume options)
+        const nbboBid = parseFloat(item.nbbo_bid || item.bid || 0) || 0;
+        const nbboAsk = parseFloat(item.nbbo_ask || item.ask || 0) || 0;
+        const nbboMid = (nbboBid > 0 && nbboAsk > 0) ? ((nbboBid + nbboAsk) / 2) : 0;
+        const livePrice = parseFloat(item.price || item.last_price || item.last || item.current_price || item.mid || nbboMid) || 0;
 
         // Extract previous close for variance formula
         const prevClose = parseFloat(item.previous_close || item.prev_close || item.close || item.previousClose) || livePrice;

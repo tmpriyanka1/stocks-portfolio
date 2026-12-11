@@ -282,6 +282,130 @@ function savePrices(req, prices) {
 
 
 
+const INDEX_OPTION_ROOT_MAP = {
+  VIX: { underlying: 'VIX', alternates: ['VIX', 'VIXW'] },
+  VIXW: { underlying: 'VIX', alternates: ['VIXW', 'VIX'] },
+  SPX: { underlying: 'SPX', alternates: ['SPX', 'SPXW'] },
+  SPXW: { underlying: 'SPX', alternates: ['SPXW', 'SPX'] },
+  NDX: { underlying: 'NDX', alternates: ['NDX', 'NDXP'] },
+  NDXP: { underlying: 'NDX', alternates: ['NDXP', 'NDX'] },
+  RUT: { underlying: 'RUT', alternates: ['RUT', 'RUTW'] },
+  RUTW: { underlying: 'RUT', alternates: ['RUTW', 'RUT'] }
+};
+
+const YAHOO_INDEX_SYMBOL_MAP = {
+  VIX: '^VIX',
+  SPX: '^GSPC',
+  SPXW: '^GSPC',
+  NDX: '^NDX',
+  NDXP: '^NDX',
+  RUT: '^RUT',
+  DJI: '^DJI'
+};
+
+async function fetchYahooIndexPrice(symbol) {
+  const yahooSym = YAHOO_INDEX_SYMBOL_MAP[symbol.toUpperCase()];
+  if (!yahooSym) return null;
+  try {
+    const res = await fetch(
+      `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(yahooSym)}?interval=1d&range=1d`,
+      { headers: { 'User-Agent': 'Mozilla/5.0', 'Accept': 'application/json' } }
+    );
+    if (!res.ok) return null;
+    const json = await res.json();
+    const meta = json && json.chart && json.chart.result && json.chart.result[0] && json.chart.result[0].meta;
+    if (!meta) return null;
+    const livePrice = parseFloat(meta.regularMarketPrice || meta.previousClose || 0) || 0;
+    const prevClose = parseFloat(meta.chartPreviousClose || meta.previousClose || livePrice) || livePrice;
+    if (livePrice <= 0) return null;
+    return {
+      symbol,
+      ticker: symbol,
+      price: livePrice,
+      close: livePrice,
+      prev_close: prevClose,
+      change_percent: prevClose > 0 ? ((livePrice - prevClose) / prevClose) * 100 : 0
+    };
+  } catch (e) {
+    return null;
+  }
+}
+
+async function fetchOptionLivePrice(symbol, savedPrices) {
+  const upper = symbol.toUpperCase();
+  const osiMatch = upper.match(/^([A-Z]{1,6})(\d{6}[CP]\d{8})$/);
+  const root = osiMatch ? osiMatch[1] : upper;
+  const suffix = osiMatch ? osiMatch[2] : '';
+  const rootInfo = INDEX_OPTION_ROOT_MAP[root] || { underlying: root, alternates: [root] };
+  const headers = {
+    'Authorization': `Bearer ${uwToken}`,
+    'Accept': 'application/json'
+  };
+
+  for (const candidateRoot of rootInfo.alternates) {
+    const candidateOsi = `${candidateRoot}${suffix}`;
+
+    // 1. Primary: /api/stock/{underlying}/option-contracts?option_symbol={osi}
+    //    Works even when an option (e.g. LEAPS) has 0 trades today via live NBBO bid/ask midpoint.
+    try {
+      const contractsUrl = `https://api.unusualwhales.com/api/stock/${encodeURIComponent(rootInfo.underlying)}/option-contracts?option_symbol=${encodeURIComponent(candidateOsi)}`;
+      const cRes = await fetch(contractsUrl, { method: 'GET', headers });
+      if (cRes.ok) {
+        const cJson = await cRes.json();
+        const contract = Array.isArray(cJson.data) && cJson.data.length > 0 ? cJson.data[0] : null;
+        if (contract) {
+          const bid = parseFloat(contract.nbbo_bid) || 0;
+          const ask = parseFloat(contract.nbbo_ask) || 0;
+          const mid = (bid > 0 && ask > 0) ? Number(((bid + ask) / 2).toFixed(4)) : 0;
+          const last = parseFloat(contract.last_price) || 0;
+          const avg = parseFloat(contract.avg_price) || 0;
+          const resolvedPrice = mid > 0 ? mid : (last > 0 ? last : avg);
+          if (resolvedPrice > 0) {
+            return {
+              ...contract,
+              symbol,
+              ticker: symbol,
+              price: resolvedPrice
+            };
+          }
+        }
+      }
+    } catch (e) {
+      // Fall through to intraday endpoint
+    }
+
+    // 2. Fallback: /api/option-contract/{osi}/intraday
+    try {
+      const intradayUrl = `https://api.unusualwhales.com/api/option-contract/${encodeURIComponent(candidateOsi)}/intraday`;
+      const iRes = await fetch(intradayUrl, { method: 'GET', headers });
+      if (iRes.ok) {
+        const item = await iRes.json();
+        let priceData = null;
+        if (Array.isArray(item.data) && item.data.length > 0) {
+          priceData = item.data[0];
+        } else if (item.data && !Array.isArray(item.data) && typeof item.data === 'object') {
+          priceData = item.data;
+        }
+        if (priceData) {
+          const resolvedPrice = parseFloat(priceData.close || priceData.last_price || priceData.price || priceData.avg_price) || 0;
+          if (resolvedPrice > 0) {
+            return {
+              ...priceData,
+              symbol,
+              ticker: symbol,
+              price: resolvedPrice
+            };
+          }
+        }
+      }
+    } catch (e) {
+      // Try next alternate root
+    }
+  }
+
+  return { symbol, ticker: symbol, price: parseFloat(savedPrices[upper]) || 0, change_percent: 0 };
+}
+
 // GET /api/market-prices - Secure pass-through proxy for Unusual Whales API with local fallback
 app.get('/api/market-prices', async (req, res) => {
   const { tickers } = req.query;
@@ -301,13 +425,12 @@ app.get('/api/market-prices', async (req, res) => {
 
   try {
     const fetchPromises = tickerArray.map(async (symbol) => {
-      let url = '';
-      if (/^[A-Z]{1,6}\d{6}[CP]\d{8}$/i.test(symbol)) {
-        url = `https://api.unusualwhales.com/api/option-contract/${symbol}/intraday`;
-      } else {
-        url = `https://api.unusualwhales.com/api/stock/${symbol}/stock-state`;
+      const upper = symbol.toUpperCase();
+      if (/^[A-Z]{1,6}\d{6}[CP]\d{8}$/i.test(upper)) {
+        return fetchOptionLivePrice(symbol, savedPrices);
       }
 
+      const url = `https://api.unusualwhales.com/api/stock/${encodeURIComponent(upper)}/stock-state`;
       try {
         const response = await fetch(url, {
           method: 'GET',
@@ -325,18 +448,24 @@ app.get('/api/market-prices', async (req, res) => {
           } else if (item.data && typeof item.data === 'object') {
             priceData = item.data;
           }
+          const resolvedPrice = parseFloat(priceData.close || priceData.last_price || priceData.price) || parseFloat(savedPrices[upper]) || 0;
           return {
+            ...priceData,
             symbol,
-            price: priceData.close || priceData.last_price || priceData.price || parseFloat(savedPrices[symbol.toUpperCase()]) || 0,
-            ...priceData
+            ticker: symbol,
+            price: resolvedPrice
           };
-        } else {
-          const upper = symbol.toUpperCase();
-          return { symbol, price: parseFloat(savedPrices[upper]) || 0, change_percent: 0 };
         }
+
+        // Index tickers (e.g. VIX, SPX, NDX) return 422 on UW stock-state — try Yahoo index chart fallback
+        const indexFallback = await fetchYahooIndexPrice(symbol);
+        if (indexFallback) return indexFallback;
+
+        return { symbol, ticker: symbol, price: parseFloat(savedPrices[upper]) || 0, change_percent: 0 };
       } catch (err) {
-        const upper = symbol.toUpperCase();
-        return { symbol, price: parseFloat(savedPrices[upper]) || 0, change_percent: 0 };
+        const indexFallback = await fetchYahooIndexPrice(symbol);
+        if (indexFallback) return indexFallback;
+        return { symbol, ticker: symbol, price: parseFloat(savedPrices[upper]) || 0, change_percent: 0 };
       }
     });
 

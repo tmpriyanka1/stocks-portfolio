@@ -338,3 +338,4 @@
 {"ticker":"SPY $715 CALL","shares":7,"price":43.72,"action":"BUY","assetType":"options","comment":"","stopLoss":0,"Expiry Date":"2027-06-30","date":"2026-12-10T18:51:10.000Z"}
 {"ticker":"VIX $25 PUT","shares":7,"price":3.4,"action":"BUY","assetType":"options","date":"2026-12-10T21:08:52.000Z","comment":"","stopLoss":0,"Expiry Date":"2026-12-30"}
 {"ticker":"VIX $25 PUT","shares":7,"price":3.62,"action":"SELL","assetType":"options","date":"2026-12-14T20:00:00.000Z","comment":"Quick sell from portfolio drawer","stopLoss":0,"Expiry Date":""}
+{"ticker":"SNDK $100 CALL","shares":2,"price":27.8,"action":"SELL","assetType":"options","date":"2026-12-14T20:00:00.000Z","comment":"Closed SNDK calls because it hits our SL.","stopLoss":0,"Expiry Date":""}

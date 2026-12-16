@@ -342,3 +342,4 @@
 {"ticker":"SPY $715 CALL","shares":7,"price":33.55,"action":"BUY","assetType":"options","date":"2026-12-15T21:15:24.616Z","comment":"Quick buy from portfolio drawer","stopLoss":0,"Expiry Date":""}
 {"ticker":"SPY $715 CALL","shares":7,"price":34.62,"action":"SELL","assetType":"options","date":"2026-12-16T17:12:39.393Z","comment":"Trimmed half of the spy calls to reduce risk ahead of pullback.","stopLoss":0,"Expiry Date":""}
 {"ticker":"ANT $100 PUT","shares":7,"price":0.75,"action":"SELL","assetType":"options","date":"2026-12-16T17:13:42.211Z","comment":"Closed ANET PUTS at loss because of time decay.","stopLoss":0,"Expiry Date":""}
+{"ticker":"SPY $715 CALL","shares":7,"price":36.75,"action":"SELL","assetType":"options","date":"2026-12-16T21:04:19.179Z","comment":"Expecting pullback next day so we closed spy calls at little profit.","stopLoss":0,"Expiry Date":""}

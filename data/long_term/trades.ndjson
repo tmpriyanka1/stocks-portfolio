@@ -349,3 +349,4 @@
 {"ticker":"SPXW $7200 CALL","shares":2,"price":56.8,"action":"BUY","assetType":"options","date":"2026-12-17T15:21:46.695Z","comment":"Quick buy from portfolio drawer","stopLoss":0,"Expiry Date":""}
 {"ticker":"SPXW $7200 CALL","shares":3,"price":68.7,"action":"SELL","assetType":"options","date":"2026-12-17T15:23:53.235Z","comment":"Closed spx calls in premarket to lock in profits.","stopLoss":0,"Expiry Date":""}
 {"ticker":"SPXW $7200 CALL","shares":1,"price":63.3,"action":"BUY","assetType":"options","date":"2026-12-17T15:24:00.000Z","comment":"","stopLoss":0,"Expiry Date":"2027-01-08"}
+{"ticker":"SPXW $7200 CALL","shares":1,"price":96.4,"action":"SELL","assetType":"options","date":"2026-12-17T15:25:06.802Z","comment":"Quick sell from portfolio drawer","stopLoss":0,"Expiry Date":""}

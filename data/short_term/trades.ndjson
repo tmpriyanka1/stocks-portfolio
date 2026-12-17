@@ -62,3 +62,4 @@
 {"ticker":"SPY $725 CALL","shares":56,"price":2.2,"action":"BUY","assetType":"options","date":"2026-12-15T21:17:10.000Z","comment":"","stopLoss":0,"Expiry Date":"2027-01-08"}
 {"ticker":"SPY $725 CALL","shares":56,"price":2.32,"action":"SELL","assetType":"options","date":"2026-12-16T17:11:32.325Z","comment":"Closed this position in premarket, expecting the market to pull back further.","stopLoss":0,"Expiry Date":""}
 {"ticker":"NVDA $175 CALL","shares":14,"price":16.55,"action":"SELL","assetType":"options","date":"2026-12-17T15:14:09.928Z","comment":"Closed Nvidia calls to lockin some profits as per robinhood and planning to buy again when it pull backs.","stopLoss":0,"Expiry Date":""}
+{"ticker":"HOOD $100 CALL","shares":5,"price":11.3,"action":"BUY","assetType":"options","date":"2026-12-17T15:36:01.000Z","comment":"","stopLoss":0,"Expiry Date":"2028-01-21"}

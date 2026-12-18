@@ -354,3 +354,4 @@
 {"ticker":"SOXL","shares":118,"price":42.75,"action":"BUY","assetType":"stocks","date":"2026-12-18T23:24:53.000Z","comment":"","stopLoss":0}
 {"ticker":"ANT $100 PUT","shares":14,"price":3.9,"action":"BUY","assetType":"options","date":"2026-12-18T23:25:43.000Z","comment":"","stopLoss":0,"Expiry Date":"2027-02-19"}
 {"ticker":"SPXW $7300 PUT","shares":1,"price":135.3,"action":"BUY","assetType":"options","date":"2026-12-18T23:27:49.000Z","comment":"","stopLoss":0,"Expiry Date":"2027-01-29"}
+{"ticker":"SPXW $7300 PUT","shares":1,"price":135.7,"action":"BUY","assetType":"options","date":"2026-12-18T23:29:34.999Z","comment":"Quick buy from portfolio drawer","stopLoss":0,"Expiry Date":""}

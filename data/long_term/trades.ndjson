@@ -352,3 +352,4 @@
 {"ticker":"SPXW $7200 CALL","shares":1,"price":96.4,"action":"SELL","assetType":"options","date":"2026-12-17T15:25:06.802Z","comment":"Quick sell from portfolio drawer","stopLoss":0,"Expiry Date":""}
 {"ticker":"MU","shares":10,"price":819.99,"action":"BUY","assetType":"stocks","date":"2026-12-17T21:32:28.000Z","comment":"","stopLoss":0}
 {"ticker":"SOXL","shares":118,"price":42.75,"action":"BUY","assetType":"stocks","date":"2026-12-18T23:24:53.000Z","comment":"","stopLoss":0}
+{"ticker":"ANT $100 PUT","shares":14,"price":3.9,"action":"BUY","assetType":"options","date":"2026-12-18T23:25:43.000Z","comment":"","stopLoss":0,"Expiry Date":"2027-02-19"}

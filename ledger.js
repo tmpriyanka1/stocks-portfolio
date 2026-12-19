@@ -667,14 +667,16 @@ function getOptionExpiry(ticker, name, cycleTransactions) {
     }
   }
 
-  // 1. Try to find from local storage transactions
+  // 1. Try to find from local storage transactions (newest-first so old closed cycles are not picked)
   try {
     const stored = localStorage.getItem('portfolio_transactions');
     if (stored) {
-      const txs = JSON.parse(stored);
-      const matchTx = txs.find(tx => tx.ticker === ticker && (tx.expiryDate || tx['Expiry Date'] || tx.expiry));
-      if (matchTx) {
-        return formatExpVal(matchTx.expiryDate || matchTx['Expiry Date'] || matchTx.expiry);
+      const txs = JSON.parse(stored).slice().sort((a, b) => new Date(a.date) - new Date(b.date));
+      for (let i = txs.length - 1; i >= 0; i--) {
+        const tx = txs[i];
+        if (tx && tx.ticker === ticker && (tx.expiryDate || tx['Expiry Date'] || tx.expiry)) {
+          return formatExpVal(tx.expiryDate || tx['Expiry Date'] || tx.expiry);
+        }
       }
     }
   } catch (e) {

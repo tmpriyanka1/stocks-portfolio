@@ -768,9 +768,12 @@ function updateBalanceMetrics() {
     if (!tx || !tx.ticker) return;
     if (tx.ticker === 'CASH' || tx.assetType === 'CASH') return;
     if (!openPositions[tx.ticker]) {
-      openPositions[tx.ticker] = { shares: 0, assetType: tx.assetType || 'stocks', avgCost: 0, lots: [] };
+      openPositions[tx.ticker] = { shares: 0, assetType: tx.assetType || 'stocks', avgCost: 0, lots: [], expiryDate: '' };
     }
     const pos = openPositions[tx.ticker];
+    if (tx.expiryDate || tx['Expiry Date']) {
+      pos.expiryDate = tx.expiryDate || tx['Expiry Date'];
+    }
     const sharesNum = Number(tx.shares) || 0;
     const priceNum = parseFloat(tx.price) || 0;
     
@@ -820,6 +823,10 @@ function updateBalanceMetrics() {
         pos.lots.push({ shares: sharesNum, price: priceNum });
       }
       pos.shares -= sharesNum;
+    }
+
+    if (pos.shares === 0) {
+      pos.expiryDate = '';
     }
   });
 
@@ -1051,8 +1058,11 @@ function updateBalanceMetrics() {
       }
 
       if (expiryStr) {
-        const expDate = new Date(expiryStr);
-        if (expDate < todayDate) {
+        const ymd = String(expiryStr).trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+        const expDate = ymd
+          ? new Date(parseInt(ymd[1], 10), parseInt(ymd[2], 10) - 1, parseInt(ymd[3], 10))
+          : new Date(String(expiryStr).replace(/^Exp\s+/i, '').trim());
+        if (!isNaN(expDate.getTime()) && expDate < todayDate) {
           let expirationPnL = 0;
           q.forEach(layer => {
             if (isShort) {
@@ -1185,21 +1195,34 @@ function formatOptionTicker(ticker) {
  * or parsed from the ticker string itself.
  * Returns a formatted string like "Exp 07/16/26" or empty string.
  */
-function getOptionExpiry(ticker, name) {
-  // 1. Try to find from local storage transactions
+function getOptionExpiry(ticker, name, preferredExpiry) {
+  const formatExpVal = (exp) => {
+    let formattedExp = String(exp).trim();
+    if (!formattedExp) return '';
+    if (/^Exp\s+/i.test(formattedExp)) return formattedExp;
+    const ymdMatch = formattedExp.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (ymdMatch) {
+      formattedExp = `${parseInt(ymdMatch[2], 10)}/${parseInt(ymdMatch[3], 10)}/${ymdMatch[1].slice(-2)}`;
+    }
+    return `Exp ${formattedExp}`;
+  };
+
+  // 0. Prefer the active position's own expiry date when provided
+  if (preferredExpiry) {
+    const formatted = formatExpVal(preferredExpiry);
+    if (formatted) return formatted;
+  }
+
+  // 1. Fallback: search local storage transactions newest-first (so an old closed trade's expiry is not picked)
   try {
     const stored = localStorage.getItem('portfolio_transactions');
     if (stored) {
-      const txs = JSON.parse(stored);
-      const matchTx = txs.find(tx => tx.ticker === ticker && (tx.expiryDate || tx['Expiry Date'] || tx.expiry));
-      if (matchTx) {
-        const exp = matchTx.expiryDate || matchTx['Expiry Date'] || matchTx.expiry;
-        let formattedExp = exp;
-        const ymdMatch = exp.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-        if (ymdMatch) {
-          formattedExp = `${parseInt(ymdMatch[2], 10)}/${parseInt(ymdMatch[3], 10)}/${ymdMatch[1].slice(-2)}`;
+      const txs = sortTransactionsChronologically(JSON.parse(stored));
+      for (let i = txs.length - 1; i >= 0; i--) {
+        const tx = txs[i];
+        if (tx && tx.ticker === ticker && (tx.expiryDate || tx['Expiry Date'] || tx.expiry)) {
+          return formatExpVal(tx.expiryDate || tx['Expiry Date'] || tx.expiry);
         }
-        return `Exp ${formattedExp}`;
       }
     }
   } catch (e) {
@@ -1339,7 +1362,7 @@ function renderAssetsTable(filterMode) {
     if (isOption) {
       const underlyingCompany = resolveAssetName(underlyingTicker);
       subTicker = cleanAssetName(underlyingCompany);
-      optionExpiry = getOptionExpiry(asset.ticker, asset.name);
+      optionExpiry = getOptionExpiry(asset.ticker, asset.name, asset.expiryDate);
     }
 
     let colorPillarHTML = '';

@@ -357,3 +357,4 @@
 {"ticker":"MU","shares":10,"price":807.42,"action":"SELL","assetType":"stocks","date":"2026-12-17T20:00:00.000Z","comment":"Closed this because of unexpected price action.","stopLoss":0}
 {"ticker":"ANT $100 PUT","shares":14,"price":3.9,"action":"BUY","assetType":"options","date":"2026-12-19T00:47:18.000Z","comment":"","stopLoss":0,"Expiry Date":"2027-02-19"}
 {"ticker":"SOXL","shares":131,"price":38.84,"action":"BUY","assetType":"stocks","date":"2026-12-22T14:30:14.975Z","comment":"Quick buy from portfolio drawer","stopLoss":0}
+{"ticker":"SOXL","shares":249,"price":36.08,"action":"SELL","assetType":"stocks","date":"2026-12-22T15:07:58.631Z","comment":"Expects a buy signal and take profit on bounce but it doesn’t happened so we closed SOXL with min loss.","stopLoss":0}

@@ -361,3 +361,4 @@
 {"ticker":"AAOI","shares":56,"price":31.38,"action":"SELL","assetType":"stocks","date":"2026-12-23T15:08:55.670Z","comment":"We held AAOI for a long time waiting for it to recover, but it didn't, so we closed the position at year-end to use this loss for tax purposes.","stopLoss":0}
 {"ticker":"SPXW $7300 PUT","shares":1,"price":124,"action":"SELL","assetType":"options","date":"2026-12-22T20:00:00.000Z","comment":"Trimmed SPX put to reduce risk ahead of PCE meeting.","stopLoss":0,"Expiry Date":""}
 {"ticker":"SPXW $7300 PUT","shares":1,"price":67.9,"action":"SELL","assetType":"options","date":"2026-12-24T15:53:52.331Z","comment":"Closed this jan 29 spx calls and rolled up to feb 26.","stopLoss":0,"Expiry Date":""}
+{"ticker":"SPX $7300 PUT","shares":1,"price":110.9,"action":"BUY","assetType":"options","date":"2026-12-24T15:53:57.000Z","comment":"","stopLoss":0,"Expiry Date":"2027-02-26"}

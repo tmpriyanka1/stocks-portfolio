@@ -365,3 +365,4 @@
 {"ticker":"SPX $7300 PUT","shares":1,"price":111.5,"action":"SELL","assetType":"options","date":"2026-12-28T19:06:14.924Z","comment":"Closed the SPX put to roll into June SPY puts if spy below $740 , otherwise looking at calls.","stopLoss":0,"Expiry Date":""}
 {"ticker":"VIX $17 CALL","shares":21,"price":2.45,"action":"BUY","assetType":"options","date":"2026-12-23T19:06:44.000Z","comment":"","stopLoss":0,"Expiry Date":"2027-01-20"}
 {"ticker":"SPY $650 PUT","shares":12,"price":9.51,"action":"BUY","assetType":"options","date":"2026-12-28T07:12:00.000Z","comment":"","stopLoss":0,"Expiry Date":"2027-06-17"}
+{"ticker":"SPXW $7500 CALL","shares":1,"price":139.8,"action":"BUY","assetType":"options","date":"2026-12-29T04:51:04.000Z","comment":"","stopLoss":0,"Expiry Date":"2027-02-26"}

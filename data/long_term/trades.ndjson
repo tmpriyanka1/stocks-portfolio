@@ -368,3 +368,4 @@
 {"ticker":"SPXW $7500 CALL","shares":1,"price":139.8,"action":"BUY","assetType":"options","date":"2026-12-29T04:51:04.000Z","comment":"","stopLoss":0,"Expiry Date":"2027-02-26"}
 {"ticker":"SPXW $7500 CALL","shares":1,"price":132,"action":"SELL","assetType":"options","date":"2026-12-29T16:28:55.660Z","comment":"Quick sell from portfolio drawer","stopLoss":0,"Expiry Date":""}
 {"ticker":"VIX $17 CALL","shares":21,"price":1.56,"action":"SELL","assetType":"options","date":"2026-12-30T19:08:03.807Z","comment":"Quick sell from portfolio drawer","stopLoss":0,"Expiry Date":""}
+{"ticker":"SPY $750 CALL","shares":7,"price":8.26,"action":"BUY","assetType":"options","date":"2026-12-30T16:40:33.000Z","comment":"","stopLoss":0,"Expiry Date":"2027-02-26"}
